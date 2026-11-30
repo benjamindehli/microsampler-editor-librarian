@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Korg microSAMPLER SysEx + sample protocol (reverse-engineered from the original
-editor binary). Pure logic, no I/O, unit-testable. Shared by all the tools and
+editor binary). Pure logic, free of I/O, unit-testable. Shared by all the tools and
 the bridge, on top of the msusb transport.
 
 Header bytes that the device expects:  F0 42 3g 7F <func> <payload> F7
@@ -112,7 +112,8 @@ def parse_param_blob(blob: bytes):
 
     flags8 (byte 8): bit7 LOOP, bits5-6 BPM SYNC (0 off / 1 time stretch /
     2 pitch change), bit4 REVERSE, bit3 FX SW. Test emptiness with END == 0:
-    init slots (name 'INITSMPL') default LOOP on, so bit 7 isn't an empty flag."""
+    init slots (name 'INITSMPL') default LOOP on, so bit 7 is unrelated to
+    emptiness."""
     blob = bytes(blob[:64])
     f = blob[8]
     return {
@@ -239,7 +240,7 @@ def sequence_header_send(channel, seq_no, data_size):
     """Sequence WRITE phase 1 (SequenceWrite::process, CmdId 0xa / func 0x43):
     seq# + 3-byte size. ACK: CmdId 0x1b / func 0x27 (errors 0x28/0x29).
     Then the raw data goes straight to bulk OUT (CmdId 12 direct, 0x4000-byte
-    blocks, no marker) -> ACK funcs 0x21/0x23 (errors 0x22/0x24)."""
+    blocks, unmarked) -> ACK funcs 0x21/0x23 (errors 0x22/0x24)."""
     return bytes([SOX, KORG, fmt_byte(channel), MODEL, 0x43,
                   (seq_no & 0x0f) | 0x40,
                   (data_size >> 14) & 3, (data_size >> 7) & 0x7f,
@@ -254,8 +255,8 @@ BANK_SEND_OK, BANK_SEND_ERR = {0x23}, {0x24, 0x29}
 # Layout (all multi-byte fields big-endian):
 #   0x000 "SEQP"; 0x004 u32 size (0x51C); 0x008 u16 specified bars;
 #   0x00A u16 bars; 0x00C u32 = 8; 0x010 100*u32 bar-start offsets;
-#   0x1A0 64*0xFF reserved; 0x1E0 KEYBOARD-mode sample# (0xFF none - the
-#   sample-mode track selects pads by note number instead); 0x1E8 name[8];
+#   0x1A0 64*0xFF reserved; 0x1E0 KEYBOARD-mode sample# (0xFF unset - the
+#   sample-mode track selects pads by note number); 0x1E8 name[8];
 #   0x200.. 4-byte events:
 #     F0 00 tt tt  advance BE16 ticks (96/quarter note -> 384/4-4 bar)
 #     FF bb -- --  bar marker; ends the pattern when bb >= bars
@@ -315,7 +316,7 @@ def parse_pattern(blob):
 
 def build_init_pattern():
     """Byte-exact reproduction of the binary's INIT pattern (GetInitPatternPtr
-    @0x236ae0): 4 bars, no notes, sample 0, name INITPTRN."""
+    @0x236ae0): 4 empty bars, sample 0, name INITPTRN."""
     b = bytearray()
     b += b'SEQP'
     b += PATTERN_SIZE.to_bytes(4, 'big')
@@ -556,7 +557,7 @@ def pattern_to_smf(blob, sample_channel=0, kbd_channel=1):
     # program change = the KEYBOARD-mode sample assignment, on the keyboard
     # channel (matches ConvertToSmf + manual: "Sample numbers to be used in
     # Keyboard mode will be saved as Program Change messages"). Sample-mode
-    # notes (bit0=0) select pads by NOTE NUMBER instead.
+    # notes (bit0=0) select pads by NOTE NUMBER.
     ev(0, 0xc0 | ch[1], (p['sample'] or 0) & 0x7f)
     delta = 0
     for e in p['events']:
@@ -592,10 +593,10 @@ EFFECT_OBJ = 80              # object id of the bank effect (0x50)
 # hardware by panel-knob capture. The editor binary's SampleParameterIdConverter
 # (@0x25c220) maps the level/pan/semitone/tune/velo cluster differently; these
 # are the ids the device uses.
-# START/END aren't live params (the converter refuses kinds 7..9, and u32 frame
-# counts don't fit 14 bits): patch the 64-byte param blob instead (fetch func
-# 0x14, modify, send func 0x44). The sample tempo (ORIG BPM) has no live id
-# either: it lives in the 8-byte upload header (u16 BPM*10).
+# START/END go through the 64-byte param blob (the converter refuses kinds 7..9
+# as live params, and u32 frame counts need more than 14 bits): fetch func 0x14,
+# modify, send func 0x44. The sample tempo (ORIG BPM) sits outside the live ids
+# too: it lives in the 8-byte upload header (u16 BPM*10).
 SAMPLE_PARAM = {
     'loop': 16, 'bpm_sync': 17, 'reverse': 18,
     'decay': 21, 'release': 22,
@@ -637,8 +638,8 @@ def build_param_blob(name, long_name=None, start_frame=0, end_frame=0,
     """64-byte PackedSampleParameter for upload phase 3.
 
     With `template` (a blob downloaded from the device) only the names and
-    start/end points are patched - everything else is kept verbatim. Without
-    one, the parameter bytes get the values observed on a fresh device sample."""
+    start/end points are patched - everything else is kept verbatim. Otherwise
+    the parameter bytes get the values observed on a fresh device sample."""
     if template is not None:
         blob = bytearray(template[:64].ljust(64, b'\xff'))
     else:
@@ -860,7 +861,7 @@ def _selftest():
     q = parse_sample_param(reply)
     assert q['name'] == 'KICK 01' and q['long_name'] == 'Kick 01'
     assert q['semitone'] == 3 and q['velo_int'] == -2
-    # a truncated SMF is a ValueError (the bridge answers 400), not an IndexError
+    # a truncated SMF raises ValueError (the bridge answers 400)
     try:
         parse_smf(b'MThd\x00\x00\x00\x06\x00\x00\x00\x01\x00\x60MTrk\x00\x00\x00\x10\x00\x90')
         raise AssertionError('truncated SMF accepted')

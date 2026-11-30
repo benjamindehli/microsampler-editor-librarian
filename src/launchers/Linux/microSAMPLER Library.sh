@@ -1,14 +1,14 @@
 #!/bin/bash
 # Double-clickable library-mode starter for Linux: browse, play and export the
 # samples in microSAMPLER bank backups (original Korg ".msmpl_bank" files, or
-# this app's ".zip" backups) with no hardware connected. No sudo: library mode
-# never touches USB.
+# this app's ".zip" backups) with the hardware disconnected. It runs as your
+# own user, since library mode stays off USB.
 #
-# Tip: some file managers open .sh files in a text editor instead of running
+# Tip: some file managers open .sh files in a text editor when you double-click
 # them. Mark this file executable / "Allow launching" first, or run it from a
 # terminal:   ./'microSAMPLER Library.sh'
 
-# If launched without a terminal (double-clicked), relaunch inside one so the
+# If launched outside a terminal (double-clicked), relaunch inside one so the
 # bridge output is visible.
 if [ "${1:-}" != "--relaunched" ] && [ ! -t 0 ]; then
   SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"

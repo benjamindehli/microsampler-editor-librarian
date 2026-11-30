@@ -114,7 +114,7 @@
     background: repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.012) 0 1px, transparent 1px 3px);
 }
 /* audition playhead: an approximate sweep while the device plays the sample,
-   moved via requestAnimationFrame (no canvas redraw) */
+   moved via requestAnimationFrame (the canvas stays as drawn) */
 .playhead {
     position: absolute;
     top: 0;

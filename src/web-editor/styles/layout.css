@@ -6,7 +6,7 @@
     align-items: center;
     gap: 1.1rem; /* minimum spacing - .bank-lcd's auto margins spread the rest */
     flex-wrap: wrap;
-    row-gap: 0.55rem; /* narrow widths: wrap instead of clipping the right cluster */
+    row-gap: 0.55rem; /* narrow widths: wrap, so the right cluster stays whole */
     padding: 0.8rem 1.2rem;
     background: linear-gradient(180deg, #1c1c21, var(--steel-1));
     border-bottom: 1px solid #000;
@@ -15,7 +15,7 @@
         0 6px 18px rgba(0, 0, 0, 0.5);
     /* sit above the deck so the theme dropdown (and the rail's shadow) overlay the
      content below - the .reveal transform makes the rail a stacking context, so
-     its absolutely-positioned menu can't otherwise escape above main */
+     this is what lifts its absolutely-positioned menu above main */
     position: relative;
     z-index: 50;
 }
@@ -159,7 +159,7 @@
 
 /* right column: editor + on-screen keyboard stacked. align-self:stretch makes it
    take the row height (the taller pad column), and the keybed flex-grows to fill
-   whatever the editor doesn't use. */
+   the space left over by the editor. */
 .editor-col {
     align-self: stretch;
     display: flex;
@@ -226,7 +226,7 @@
     z-index: 80;
     display: grid;
     place-items: center;
-    background: rgba(8, 8, 10, 0.96); /* opaque dim, no blur - see dialogs.css note */
+    background: rgba(8, 8, 10, 0.96); /* opaque dim, unblurred - see dialogs.css note */
 }
 .quit-curtain {
     z-index: 95;
@@ -404,7 +404,7 @@
     color: var(--amber-hi);
 }
 /* reserve the width of the longest name (a hidden ghost sizer stacked under the
-   current one) so the trigger never resizes between themes - and it adapts to
+   current one) so the trigger keeps one size across themes - and it adapts to
    the web font automatically once it loads */
 .theme-name {
     display: inline-grid;
@@ -581,7 +581,7 @@
     color: var(--amber-hi);
 }
 
-/* LIBRARY mode (no device) - hide device-only chrome */
+/* LIBRARY mode (device-free) - hide device-only chrome */
 body.library-mode .view-btn:not(.lib-tab),
 body.library-mode #refresh-btn,
 body.library-mode #autosync-toggle,

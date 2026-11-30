@@ -10,8 +10,8 @@
 //
 // Runs automatically from the npm `version` lifecycle (see package.json), so
 // `npm version <new>` rewrites these and folds them into the version commit.
-// No build step, no placeholder tokens - the files stay valid; this just keeps
-// the real version in sync. Zero dependencies (node built-ins).
+// The files hold the real version as plain text and stay valid as they are;
+// this just keeps it in sync. Zero dependencies (node built-ins).
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,7 +29,7 @@ const targets = [
             [new RegExp(`releases/download/v${V}/${REPO}-v${V}\\.zip`, "g"), `releases/download/v${version}/${REPO}-v${version}.zip`],
             // the download button label
             [new RegExp(`Download&nbsp;v${V} \\(ZIP\\)`, "g"), `Download&nbsp;v${version} (ZIP)`],
-            // JSON-LD softwareVersion (no leading "v")
+            // JSON-LD softwareVersion (the bare version, e.g. "1.19.0")
             [new RegExp(`"softwareVersion":\\s*"${V}"`, "g"), `"softwareVersion": "${version}"`]
         ]
     },
@@ -52,7 +52,7 @@ for (const { file, patterns } of targets) {
     let out = src;
     for (const [re, sub] of patterns) {
         // every pattern must match: if a docs edit removes one (e.g. a reworded
-        // button), a silent no-op would leave the guard blind to that target
+        // button), a silent no-op would hide that target from the guard
         if (!src.match(re)) {
             broken = true;
             console.error(`${file}: stamped pattern not found: ${re} - update tools/stamp-docs-version.mjs`);

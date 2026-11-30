@@ -9,13 +9,13 @@
 // the USB device only while the editor UI is open (claim-on-demand +
 // idle-release, implemented in the bridge's --daemon mode).
 //
-// Built by make_editor_app.sh with plain swiftc - no Xcode project.
+// Built by make_editor_app.sh with plain swiftc, straight from this file.
 import AppKit
 import Foundation
 import ServiceManagement
 
 let bridgeURL = URL(string: "http://localhost:8765")!               // opened in the browser
-// status/release go to explicit IPv4 127.0.0.1 via localSession (no proxy, no ::1)
+// status/release go to explicit IPv4 127.0.0.1 via localSession (direct, IPv4 only)
 let statusURL = URL(string: "http://127.0.0.1:8765/api/status")!
 let releaseURL = URL(string: "http://127.0.0.1:8765/api/release")!
 let bridgePort: UInt16 = 8765
@@ -33,7 +33,7 @@ let localSession: URLSession = {
 }()
 
 // Is the bridge accepting connections on 127.0.0.1:bridgePort? Raw socket -
-// instant, no proxy/DNS/IPv6 detour.
+// instant and direct, skipping proxy, DNS and IPv6.
 func bridgeIsUp() -> Bool {
     let fd = socket(AF_INET, SOCK_STREAM, 0)
     if fd < 0 { return false }
@@ -88,10 +88,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // ── background service lifecycle ─────────────────────────────────────────
     func ensureService(interactive: Bool) {
         // SMAppService needs the app at a stable path; a translocated or
-        // ad-hoc location makes register() fail confusingly - say so instead.
+        // ad-hoc location makes register() fail confusingly - so explain it first.
         // App Translocation: a quarantined app can run from a randomized
         // read-only path even though its file sits in /Applications (e.g. a
-        // zip unpacked in place); the fix is de-quarantining, not moving.
+        // zip unpacked in place); the fix is de-quarantining.
         if interactive && Bundle.main.bundlePath.contains("/AppTranslocation/") {
             alert("One more step",
                   "macOS is running a temporary copy of this app (quarantine translocation), so the background service can’t be installed yet.\n\nIn Terminal, run:\nxattr -d com.apple.quarantine \"/Applications/microSAMPLER Editor Librarian.app\"\n\nIf that says “Operation not permitted”, first enable Terminal under System Settings → Privacy & Security → App Management, then run it again. Reopen this app afterwards.")
@@ -119,7 +119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 // For daemons, register() throws "Operation not permitted"
                 // while user approval is pending: the registration landed and
                 // status is .requiresApproval. That's the normal first-run
-                // path, not a failure.
+                // path.
                 if service.status == .requiresApproval {
                     if interactive { promptApproval() }
                 } else if interactive {
@@ -131,8 +131,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     // The service is .enabled, but the running daemon may be a PREVIOUS app
-    // version's binary: SMAppService doesn't reload the daemon when the app is
-    // updated, and we skip register() when already enabled - so a stale daemon
+    // version's binary: SMAppService keeps the old daemon running when the app
+    // is updated, and we skip register() when already enabled - so a stale daemon
     // keeps running old code against the new on-disk bundle, which fails in
     // confusing ways (e.g. a replaced PyInstaller archive → zlib import errors).
     // Compare the running daemon's reported version to ours and reload it on a
@@ -193,17 +193,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // ── menu actions ─────────────────────────────────────────────────────────
     @objc func openEditor() {
         if service.status == .enabled {
-            openWhenBridgeUp()   // reachability-gated: never open a dead browser window
+            openWhenBridgeUp()   // reachability-gated: opens the browser once the bridge answers
         } else {
             ensureService(interactive: true)
         }
     }
 
     /// Open the editor in a Chromium "app mode" window when one is installed
-    /// (own window, no tabs/URL bar - app-like, keeps Web MIDI + downloads);
+    /// (own window with just the page - app-like, keeps Web MIDI + downloads);
     /// otherwise the default browser. Runs off the main thread: each `open`
-    /// probe waits for exit, and a LaunchServices stall must not beachball
-    /// the menu bar.
+    /// probe waits for exit, and the menu bar has to stay responsive through a
+    /// LaunchServices stall.
     func openUI() {
         DispatchQueue.global(qos: .userInitiated).async {
             for app in ["Google Chrome", "Microsoft Edge", "Brave Browser", "Chromium"] {
@@ -233,10 +233,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func pollBridge(attempt: Int) {
         if attempt > 60 {   // ~18 s - daemon should be up long before this
-            // The daemon never answered. On a fresh install or version update
+            // The daemon stayed silent. On a fresh install or version update
             // the usual cause is a PENDING Login-Items approval - a (re)registered
-            // daemon won't launch until approved - so steer there rather than
-            // leaving the user at a dead browser page. Only fall back to the log
+            // daemon launches only once approved - so steer there, away from a
+            // dead browser page. Only fall back to the log
             // hint when the service is already approved (.enabled) yet silent.
             if service.status == .requiresApproval {
                 promptApproval()
@@ -290,8 +290,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func alert(_ title: String, _ text: String) {
-        // an .accessory (menu-bar) app isn't frontmost - without activating,
-        // first-run alerts can appear behind other windows
+        // an .accessory (menu-bar) app sits in the background - unless it
+        // activates, first-run alerts can appear behind other windows
         NSApp.activate(ignoringOtherApps: true)
         let a = NSAlert()
         a.messageText = title

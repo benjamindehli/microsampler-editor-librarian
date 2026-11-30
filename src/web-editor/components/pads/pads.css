@@ -90,7 +90,7 @@
     border-radius: 50%;
     background: #2c2c33;
 }
-/* used-but-not-loaded: dim dot; loaded (audio cached): bright glowing dot */
+/* used, audio unloaded: dim dot; loaded (audio cached): bright glowing dot */
 .pad.used .pad-led {
     background: var(--amber-dk);
 }

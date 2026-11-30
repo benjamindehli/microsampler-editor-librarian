@@ -9,10 +9,10 @@ gets docs/guide.md, and the home page gets docs/index.html.md. That is the
 llms.txt convention: the page's URL with .md added, or index.html.md for a URL
 that ends in a slash. The copy holds everything in the page's <main>. Coding assistants and agents fetch
 documentation as they work and do better with Markdown than with a page full of
-layout. Search engines read the HTML, and nothing about the HTML changes here.
+layout. Search engines read the HTML, which this leaves as it is.
 
 The copies are generated, so the HTML stays the only thing anyone edits. --check
-writes nothing and exits 1 when a copy is missing or out of date, which is what
+only reads, and exits 1 when a copy is missing or out of date, which is what
 CI runs. The npm version script runs this after stamping, because the home page
 names the version in its download link.
 
@@ -20,17 +20,17 @@ Links become absolute URLs on the published site, because a Markdown file is
 often read somewhere other than where it is served. Images keep their alt text.
 
 Every page has to carry a <link rel="alternate" type="text/markdown"> to its
-copy, which is how a tool that has the HTML finds the Markdown. A page without
-one stops the run, so a new page cannot quietly be left out.
+copy, which is how a tool that has the HTML finds the Markdown. A page missing
+one stops the run, so every new page gets its copy.
 
-docs/.nojekyll must exist. Without it GitHub Pages runs Jekyll, which turns
+docs/.nojekyll must exist. It switches off Jekyll on GitHub Pages. Jekyll turns
 every .md file into an HTML page and would put guide.md in the place of
 guide.html.
 
 Standard library only, and Python 3.8 like the rest of the tools. The pages use
-a small, fixed set of elements, and an element outside that set stops the run
-rather than being dropped, so a page that grows a new kind of markup fails here
-instead of losing content.
+a small, fixed set of elements, and an element outside that set stops the run,
+so a page that grows a new kind of markup fails here and its copy keeps all the
+content.
 """
 
 import argparse
@@ -46,11 +46,11 @@ SITEMAP = DOCS / "sitemap.xml"
 BASE_URL = "https://benjamindehli.github.io/microsampler-editor-librarian/"
 TOOL = "tools/make-docs-markdown.py"
 
-# Elements that hold other blocks and add nothing of their own.
+# Elements that only hold other blocks.
 CONTAINERS = {"main", "section", "div", "picture", "figure"}
 # Elements read as running text.
 INLINE = {"a", "strong", "b", "em", "code", "kbd", "span"}
-# Elements a reader of the Markdown does not need: icons, the media sources
+# Elements left out of the Markdown: icons, the media sources
 # (the poster or <img> stands in for them) and the footer, which repeats the
 # top menu. The "On this page" list (nav.toc) and the social buttons
 # (div.social) are skipped by class below.
@@ -113,7 +113,7 @@ class TreeBuilder(HTMLParser):
 
 
 def plain(node):
-    """Every piece of text inside a node, with no markup."""
+    """Every piece of text inside a node, as plain text."""
     for child in node.children:
         if isinstance(child, str):
             yield child
@@ -236,8 +236,8 @@ class Renderer:
                 lines.append(f"{marker} {self.text(item)}")
             return ["\n".join(lines)]
         if tag == "pre":
-            # Plain text only. The <code> inside a <pre> must not add backticks
-            # inside the fence.
+            # Plain text only. The <code> inside a <pre> adds its text, and the
+            # fence alone marks it as code.
             code = "".join(plain(node)).strip("\n")
             return ["```\n" + code + "\n```"]
         if tag == "table":

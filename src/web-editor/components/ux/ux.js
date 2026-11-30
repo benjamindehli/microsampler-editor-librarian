@@ -15,8 +15,9 @@ import { $, api, closestEl, jsonBody, lsGet, lsSet } from "functions/util.js";
 // borders, the phosphor backgrounds, the canvas waveform) derives from them,
 // so switching theme recolours the whole app.
 // ordered around the colour wheel (red → pink); the saved theme is stored by
-// NAME (msmpl.theme), so this list can be reordered freely without disturbing a
-// user's selection. AMBER is the default when nothing valid is saved.
+// NAME (msmpl.theme), so this list can be reordered freely and a user's
+// selection stays. AMBER is the default when the saved value is missing or
+// invalid.
 const THEMES = [
     { name: "RED", rgb: "255, 74, 61", hi: "255, 150, 140", dk: "138, 28, 22" },
     { name: "ORANGE", rgb: "255, 106, 24", hi: "255, 166, 110", dk: "140, 54, 8" },
@@ -38,7 +39,7 @@ const DEFAULT_THEME = THEMES.findIndex((t) => t.name === "AMBER");
 const themeTrigger = $("#theme-trigger");
 const themeMenu = $("#theme-menu");
 const themeName = $("#theme-name");
-// size the trigger to the longest name so it never jumps when switching themes
+// size the trigger to the longest name so it keeps its width when switching themes
 $("#theme-name-ghost").textContent = THEMES.reduce((a, t) => (t.name.length > a.length ? t.name : a), "");
 themeMenu.innerHTML = THEMES.map(
     (t, i) =>
@@ -56,7 +57,7 @@ function applyTheme(i) {
     r.setProperty("--amber-rgb", t.rgb);
     r.setProperty("--amber-hi-rgb", t.hi);
     r.setProperty("--amber-dk-rgb", t.dk);
-    lsSet("msmpl.theme", t.name); // by name, so reordering can't shift it
+    lsSet("msmpl.theme", t.name); // by name, so it survives a reorder
     themeName.textContent = t.name;
     themeOpts.forEach((li, j) => li.setAttribute("aria-selected", String(j === i)));
     dispatchEvent(new Event("msmpl-theme")); // recolour the canvas waveform
@@ -118,7 +119,7 @@ document.addEventListener("click", (e) => {
 let themeIdx = (() => {
     const saved = lsGet("msmpl.theme");
     const i = THEMES.findIndex((t) => t.name === saved);
-    return i >= 0 ? i : DEFAULT_THEME; // anything that isn't a known theme name → AMBER
+    return i >= 0 ? i : DEFAULT_THEME; // any unknown theme name → AMBER
 })();
 applyTheme(themeIdx);
 
@@ -137,8 +138,8 @@ $("#panic-btn").onclick = () => {
 
 // ── master volume (device output, Universal SysEx) ───────────────────────
 // Live while dragging but throttled (one SysEx each), with the final value
-// always sent on release. Sets only - the device doesn't report its level, so
-// the slider starts at max and doesn't transmit until the user moves it.
+// always sent on release. Sets only - the level is write-only on the device,
+// so the slider starts at max and transmits from the user's first move.
 {
     const vol = $("#master-vol");
     const valOut = $("#master-vol-val");

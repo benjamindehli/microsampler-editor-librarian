@@ -3,7 +3,7 @@ node_modules/
 dist/
 release/
 
-# npm-managed, not hand-formatted
+# npm-managed, formatted by npm
 package-lock.json
 
 # Generated data modules (rebuilt by tools/re/extract_fx.py)

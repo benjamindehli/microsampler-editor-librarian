@@ -5,11 +5,11 @@
 # claim the USB interface), opens the editor in your browser once the bridge is
 # ready, and shows live output. Stop with Ctrl+C or by closing the window.
 #
-# Tip: some file managers open .sh files in a text editor instead of running
+# Tip: some file managers open .sh files in a text editor when you double-click
 # them. Mark this file executable / "Allow launching" first, or run it from a
 # terminal:   ./'microSAMPLER Editor Librarian.sh'
 
-# If launched without a terminal (e.g. double-clicked), relaunch inside one so
+# If launched outside a terminal (e.g. double-clicked), relaunch inside one so
 # the sudo password prompt and the bridge output are actually visible.
 if [ "${1:-}" != "--relaunched" ] && [ ! -t 0 ]; then
   SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
@@ -20,13 +20,13 @@ if [ "${1:-}" != "--relaunched" ] && [ ! -t 0 ]; then
       *)              exec "$T" -e bash "$SELF" --relaunched ;;
     esac
   done
-  # no terminal emulator found - fall through and hope sudo can prompt
+  # every terminal emulator above is missing - fall through and hope sudo can prompt
 fi
 
 set -u
 echo "── microSAMPLER Editor / Librarian ────────────────────────────────"
 
-pause_exit() {                       # never vanish silently
+pause_exit() {                       # always show the error before closing
   echo "ERROR: $1"
   read -r -p "Press Enter to close… " _
   exit 1
@@ -77,7 +77,7 @@ echo "claim the USB interface). The editor window opens by itself."
 echo "Stop the bridge with Ctrl+C."
 echo "────────────────────────────────────────────────────────────────"
 # ask for the password first, so the window watcher's timeout below only
-# covers the bridge starting up, not the time spent typing it
+# covers the bridge starting up, after the password is typed
 if ! sudo -v; then
   read -r -p "No admin password given. Press Enter to close… " _
   exit 1

@@ -5,7 +5,7 @@ let tickerTimer;
 export function tick(text) {
     const log = $("#ticker-log");
     const prev = log.textContent.slice(0, 220);
-    // build with DOM nodes, not innerHTML: old entries must never round-trip back in as markup
+    // build with DOM nodes: old entries stay plain text, where innerHTML would round-trip them back in as markup
     const b = document.createElement("b");
     b.textContent = text;
     log.replaceChildren(b, `  ${prev}`);

@@ -2,8 +2,8 @@
 // sample-mode (note number triggers a pad) and keyboard-mode (one assigned
 // sample played chromatically). Edits a copy of the read-model note list, then
 // saves by writing an SMF (smfWrite) to the existing, hardware-proven
-// POST /api/pattern/N → smf_to_pattern → pattern_write path. No SEQP is built in
-// the browser. Supports multi-select, copy/paste (clipboard persists across
+// POST /api/pattern/N → smf_to_pattern → pattern_write path. The bridge builds
+// the SEQP. Supports multi-select, copy/paste (clipboard persists across
 // sessions, so it doubles as duplicate-to-another-slot) and undo/redo.
 import { isBlackKey, noteName } from "functions/notes.js";
 import { notesToSmf } from "functions/smfWrite.js";
@@ -56,7 +56,7 @@ function buildGutter() {
     g.innerHTML = "";
     for (let n = HI; n >= LO; n--) {
         const d = document.createElement("div");
-        d.className = "pe-key" + (isBlackKey(n) ? " black" : "") + (n >= PAD_LO && n <= PAD_HI ? " pe-pad" : ""); // not ".pad" - collides with the pad-grid rule
+        d.className = "pe-key" + (isBlackKey(n) ? " black" : "") + (n >= PAD_LO && n <= PAD_HI ? " pe-pad" : ""); // named "pe-pad", since ".pad" collides with the pad-grid rule
         d.style.top = rowTop(n) + "px"; // absolute, same formula as the roll
         d.style.height = ROWH + "px";
         d.textContent = midiLabel(n);
@@ -70,8 +70,8 @@ const noteLabel = (nt) => `${nt.track ? "Keyboard" : "Sample"} ${midiLabel(nt.no
 const noteFill = (nt) => `rgba(${nt.track ? "255,233,201" : "var(--amber-rgb)"},${(0.4 + (nt.vel / 127) * 0.6).toFixed(3)})`;
 
 // bar lines + black-key row shading depend ONLY on cur.bars - rebuild this
-// static layer just when bars changes (or if it's missing), not on every
-// renderRoll. Sits at the front so notes + playhead paint over it.
+// static layer just when bars changes (or if it's missing). Most renderRoll
+// calls reuse it. Sits at the front so notes + playhead paint over it.
 let bgBars = -1;
 function buildBackground(roll) {
     for (const el of roll.querySelectorAll(".pe-bar, .pe-rowbg")) el.remove();
@@ -100,7 +100,7 @@ function renderRoll() {
     for (const el of roll.querySelectorAll(".pe-note")) el.remove(); // keep bars/rowbg/playhead
     const tot = total();
     // notes carry text (aria-label/title) - build them with DOM APIs so the text
-    // is set as data, never parsed as HTML (avoids any text-to-HTML injection path)
+    // is set as data and stays plain text (closes any text-to-HTML injection path)
     cur.notes.forEach((nt, i) => {
         if (nt.start >= tot) return;
         const w = (nt.dur / tot) * 100; // actual length - independent of the grid setting
@@ -123,8 +123,8 @@ function renderRoll() {
 
 // Patch existing note elements' selection outline + velocity fill in place.
 // Used when the note set (count + indices) is unchanged, e.g. a velocity-slider
-// drag or a click that only moves the .sel outline, instead of rebuilding the
-// roll (bars, ~25 row shades, up to 199 notes).
+// drag or a click that only moves the .sel outline, so the roll (bars, ~25 row
+// shades, up to 199 notes) stays built.
 function paintNotes() {
     for (const el of $$(".pe-note", $("#pe-roll"))) {
         const i = +el.dataset.i;
@@ -144,7 +144,7 @@ function setVelUI() {
     $("#pe-vel-val").textContent = v;
 }
 
-// ── undo / redo (full-state snapshots; dedups no-ops like a click without a move) ──
+// ── undo / redo (full-state snapshots; dedups no-ops like a click that stays in place) ──
 const stateStr = () => JSON.stringify({ notes: cur.notes, bars: cur.bars, sample: cur.sample, name: cur.name });
 function pushHistory() {
     const s = stateStr();
@@ -391,7 +391,7 @@ function finishMarquee() {
         h = parseFloat(st.height) || 0;
     drag.el.remove();
     if (w < 3 && h < 3) {
-        // a click, not a drag → clear (unless shift)
+        // a plain click (under 3 px of movement) → clear (unless shift)
         if (!drag.add) {
             cur.sel = new Set();
             cur.primary = null;
@@ -411,7 +411,7 @@ function finishMarquee() {
     cur.sel = sel;
     cur.primary = sel.size ? Math.max(...sel) : null;
     setVelUI();
-    paintNotes(); // selection-only - marquee doesn't change the note set
+    paintNotes(); // selection-only - marquee keeps the note set
 }
 
 function onPointerUp() {
@@ -456,7 +456,7 @@ function onFocusIn(e) {
 const inField = (el) =>
     el &&
     ((el.tagName === "INPUT" && ["text", "number", "search", "range"].includes(el.type)) || el.tagName === "SELECT" || el.tagName === "TEXTAREA");
-// a real text-entry field - where Space must type a space (so it can't be a shortcut)
+// a real text-entry field - where Space must type a space (so it stays out of the shortcuts)
 const isText = (el) =>
     el && (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && ["text", "search", "email", "url", "tel", "password"].includes(el.type)));
 
@@ -471,7 +471,7 @@ function onKey(e) {
         return;
     }
     if (inField(ae)) return; // other keys: keep native in inputs/selects/range
-    // edit shortcuts (work anywhere in the editor that isn't a text field)
+    // edit shortcuts (work anywhere in the editor outside a text field)
     if (e.ctrlKey || e.metaKey) {
         const k = e.key.toLowerCase();
         if (k === "z") {
@@ -586,7 +586,7 @@ export function openPatternEditor(p) {
     $("#pattern-editor").showModal();
     // start scrolled to the pad range (around C4)
     $("#pe-roll-wrap").scrollTop = rowTop(PAD_HI) - 40;
-    $("#pe-roll").focus(); // start in the roll so the edit shortcuts work (not a text field)
+    $("#pe-roll").focus(); // start in the roll, outside the text fields, so the edit shortcuts work
 }
 
 function setTrack(t) {
@@ -606,7 +606,7 @@ function buildSmf() {
     return notesToSmf(notes, { bars: cur.bars, sample: cur.sample, name: cur.name });
 }
 // returns the updated pattern JSON (bridge pattern_write → _pattern_json), which
-// the PATTERNS view uses to refresh just this card - no full 16-pattern re-receive
+// the PATTERNS view uses to refresh just this card - skipping a full 16-pattern re-receive
 const writePattern = (smf) => apiJson(`/api/pattern/${cur.pattern}`, { method: "POST", body: smf });
 const announce = (p) => dispatchEvent(new CustomEvent("msmpl-pattern-changed", { detail: p }));
 
@@ -615,7 +615,7 @@ function setPlayBtn() {
     $("#pe-play-cap").textContent = pePlaying ? "■ STOP" : "▶ PLAY";
 }
 
-// Approximate preview playhead (the app can't read the device's true position):
+// Approximate preview playhead (an estimate, as the device's true position is unreadable):
 // a rAF line sweeps the roll over the pattern's duration (bars × 4 beats at the
 // bank BPM) and loops, the way the device loops the pattern.
 let peStop = null;
@@ -698,8 +698,8 @@ async function save() {
 }
 
 // discard edits; if a preview wrote to the device, restore the slot to how it
-// was (edits WITHOUT a preview never touched the device - nothing to restore,
-// and a needless write here would stop the sequencer for no reason)
+// was (edits made with zero previews stayed in the browser, so the device slot
+// is left as it is - a write here would only stop the sequencer)
 async function cancel() {
     if (cur.deviceDirty) {
         try {
@@ -748,7 +748,7 @@ async function cancel() {
         const idxs = selArr();
         if (idxs.length) {
             for (const i of idxs) cur.notes[i].vel = v;
-            paintNotes(); // velocity-only - note set unchanged, no full rebuild per tick
+            paintNotes(); // velocity-only - note set unchanged, so each tick patches in place
         }
     };
     $("#pe-vel").onchange = () => {

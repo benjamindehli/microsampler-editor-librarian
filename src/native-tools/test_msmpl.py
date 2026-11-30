@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline test for msmpl_bank.py - the original-Korg .msmpl_bank reader.
 Builds a synthetic file (the same 6150-chunk tree the originals use) and checks
-the parser/extractor recover it. No hardware, no real backup files needed."""
+the parser/extractor recover it. It needs only that synthetic file."""
 import json
 import os
 import struct
@@ -113,7 +113,7 @@ def main():
     assert bank['patterns'][1]['empty']
     print('parse_bank: OK (samples + patterns)')
 
-    # not-a-bank input is rejected
+    # a foreign file is rejected
     try:
         M.parse_bank(b'NOPE' * 16)
         raise AssertionError('accepted non-bank input')
@@ -138,8 +138,8 @@ def main():
     assert len(nonempty) == 1 and nonempty[0]['name'] == 'GROOVE', nonempty
     print('extract_bytes: OK (WAV byte-swapped LE, pattern + manifest written)')
 
-    # an INCOMPLETE file (the bank above: 2 SmpD, no MfxD) → no bank.bin, so
-    # it isn't offered for RESTORE; only the non-empty pattern is written
+    # an INCOMPLETE file (the bank above: 2 SmpD, no MfxD) → bank.bin is skipped,
+    # so RESTORE stays unavailable for it; only the non-empty pattern is written
     assert not os.path.exists(os.path.join(out, 'bank.bin'))
     assert os.listdir(os.path.join(out, 'sequences')) == ['q00.bin']
 

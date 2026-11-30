@@ -37,7 +37,7 @@ export function subscribeEvents() {
         }
         const shown = isFx || BIPOLAR.has(evt.param) ? fmtSigned(dec14(evt.value)) : evt.param === PARAM.TUNE ? tuneDisplay(evt.value) : evt.value;
         tick(`← ${who} #${evt.param} = ${shown}`);
-        // panel edits update the cache for every slot, selected or not
+        // panel edits update the cache for every slot, including unselected ones
         if (evt.sample != null) cacheParam(evt.sample, evt.param, BIPOLAR.has(evt.param) ? dec14(evt.value) : evt.value);
         if (evt.sample === state.sel) reflect(evt.param, evt.value);
         if (isFx) fxReflect(evt.param, evt.value);

@@ -3,20 +3,20 @@
 the live app: the single source of truth for the asset pipeline.
 
 It drives the mock bridge headless via Playwright at 1540x940 DSR=1, then
-downscales LANCZOS to the published sizes. Full-colour PNGs (no 256-quantize - that
-posterises the dark gradients); the demo mp4/webm are a 12 fps, 2 s-per-view slideshow.
+downscales LANCZOS to the published sizes. Full-colour PNGs (a 256-colour quantize
+would posterise the dark gradients); the demo mp4/webm are a 12 fps, 2 s-per-view slideshow.
 
 Each screenshot PNG gets a WebP beside it, which is what the guide serves (the PNG is
 the <picture> fallback). Lossy WebP at quality 90 is about a fifteenth of the PNG's
-size and looks the same at 2x zoom, text and gradients included. Lossless WebP saves
-almost nothing on these, because of the gradients.
+size and looks the same at 2x zoom, text and gradients included. Lossless WebP comes
+out almost as big as the PNG on these, because of the gradients.
 
 The author/copyright/location metadata (XMP + IPTC on PNGs; XMP on the WebPs, which
-have no IPTC block; Exif+GPS + XMP + IPTC on the JPG) is carried forward - it reads the identical stamp from the already-tagged
-committed assets and splices it into each regenerated file, so the manual tagging step
-isn't needed after a regen (retag once to change it; --no-metadata to skip).
+lack an IPTC block; Exif+GPS + XMP + IPTC on the JPG) is carried forward - it reads the identical stamp from the already-tagged
+committed assets and splices it into each regenerated file, so a regen skips the manual
+tagging step (retag once to change it; --no-metadata to skip).
 
-Dev-only - not shipped, not a runtime dependency. Needs (all permissively licensed):
+Dev-only - left out of the shipped app. Needs (all permissively licensed):
     pip install playwright pillow imageio-ffmpeg && playwright install chromium
 
 Usage (from anywhere):
@@ -26,13 +26,13 @@ Usage (from anywhere):
     python3 tools/capture_assets.py --only demo      # the mp4/webm + poster
     python3 tools/capture_assets.py --only library   # just the Library screenshot
     python3 tools/capture_assets.py --only og        # the docs pages' Open Graph cards
-    python3 tools/capture_assets.py --only webp      # rebuild the WebPs from the PNGs, no capture
+    python3 tools/capture_assets.py --only webp      # rebuild the WebPs from the PNGs only
     python3 tools/capture_assets.py --out /tmp/check # write elsewhere (e.g. to verify)
 
 It reuses a bridge already serving on the chosen port, otherwise spawns a mock one
 (backups isolated to a temp dir). NOTE: screenshots depend on headless Chromium's
 font rendering, so a CI pixel-diff would be flaky - this is a regenerate-on-demand
-tool, not a CI gate.
+tool, run by hand outside CI.
 """
 import argparse
 import math
@@ -70,9 +70,9 @@ def lanczos(src, size):
 
 # ── metadata carry-forward ────────────────────────────────────────────────────
 # The author/copyright/location stamp (XMP + IPTC on PNGs; Exif+GPS + XMP + IPTC on
-# the JPG) is identical on every committed asset, so we don't recreate it - we read
+# the JPG) is identical on every committed asset, so we read
 # the exact blocks from the already-tagged assets and splice them, byte-for-byte,
-# into each regenerated file. No exiftool needed; nothing to re-enter by hand. To
+# into each regenerated file. exiftool stays out of it, and the stamp carries over by itself. To
 # change the metadata, retag the assets once (any tool) and the next run carries the
 # new stamp forward.
 _PNG_META_TYPES = {b'tEXt', b'zTXt', b'iTXt', b'eXIf'}
@@ -146,7 +146,7 @@ def load_stamps():
 
 
 def save_png(img, path):
-    """The PNG and, beside it, its WebP, so the two can never drift apart."""
+    """The PNG and, beside it, its WebP, so the two always match."""
     save_webp(img, path[:-4] + '.webp')
     img.save(path, optimize=True)
     if STAMP['png']:                                 # splice the chunks before IEND
@@ -175,7 +175,7 @@ WEBP_QUALITY = 90
 
 
 def save_webp(img, path):
-    """The WebP the guide serves, with the PNG stamp's XMP. WebP has no IPTC block,
+    """The WebP the guide serves, with the PNG stamp's XMP. WebP lacks an IPTC block,
     and the XMP carries the same author, copyright and location."""
     kw = {'quality': WEBP_QUALITY, 'method': 6}
     xmp = _png_xmp(STAMP['png'])
@@ -428,7 +428,7 @@ def main():
     written = []
     if 'webp' in want:
         # The PNGs are already the published size, so this is the same WebP a
-        # capture would write, without starting the bridge or a browser.
+        # capture would write, and the bridge and browser stay off.
         shots = os.path.join(args.out, 'screenshots')
         for f in sorted(os.listdir(shots)):
             if f.endswith('.png'):

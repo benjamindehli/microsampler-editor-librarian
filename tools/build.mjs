@@ -1,5 +1,5 @@
 // Build a lean, minified distribution into dist/ - for publishing a release.
-// The repo itself stays no-build (clone & run from src/web-editor/); this only
+// The repo itself runs unbuilt (clone & run from src/web-editor/); this only
 // produces an optional artifact.
 //
 //   node tools/build.mjs           (or: npm run build)
@@ -7,12 +7,12 @@
 // Frontend: JS is bundled (all ES modules → one file) + minified, CSS is
 // concatenated in cascade order + minified, HTML comments/indentation are
 // stripped and the stylesheet <link>s collapse to one. Python runtime is copied
-// verbatim minus the test suite (it's the GPL source - not minified, by
+// verbatim minus the test suite (it's the GPL source - left readable by
 // design; readable source must accompany distributed object code anyway).
 // Dev/RE-only files (tools/re, .pkg, tests, .github) are left out.
 //
-// Only dependency: esbuild (MIT), dev-only - never shipped or imported at
-// runtime (imported from node_modules; `npm install` once).
+// Only dependency: esbuild (MIT), dev-only - used at build time and left out of
+// the release (imported from node_modules; `npm install` once).
 import { build, transform } from "esbuild";
 import { readFileSync, writeFileSync, rmSync, mkdirSync, cpSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -81,7 +81,7 @@ let outHtml =
         .replace(/^[ \t]+/gm, "") // drop indentation
         .replace(/\n{2,}/g, "\n") // collapse blank lines
         .trim() + "\n";
-// the dist must link exactly the merged sheet (any other link points at a file dist doesn't ship)
+// the dist must link exactly the merged sheet (any other link points at a file missing from dist)
 const outLinks = [...outHtml.matchAll(CSS_LINK)].map((m) => m[1]);
 if (outLinks.length !== 1 || outLinks[0] !== "css/app.css")
     throw new Error(`build: dist app.html links ${JSON.stringify(outLinks)}, expected ["css/app.css"]`);
@@ -90,14 +90,14 @@ writeFileSync(d("web-editor/app.html"), outHtml);
 // ── static assets (svg logo/icon, vendored fonts + their OFL licenses) ───
 cpSync(join(WEB, "assets"), d("web-editor/assets"), { recursive: true });
 
-// ── Python runtime (no tests), launcher, icon tooling, docs ──────────────
+// ── Python runtime (tests left out), launcher, icon tooling, docs ────────
 for (const f of ["msusb.py", "protocol.py", "download.py", "upload.py", "bank.py", "msmpl_bank.py", "bridge.py"])
     cpSync(r("src/native-tools", f), d("native-tools", f));
 // vendored deps (pyusb + per-platform libusb binaries) - so the release runs
-// on just Python 3, no pip/brew
+// on just Python 3, skipping pip/brew
 cpSync(r("src/native-tools/vendor"), d("native-tools/vendor"), { recursive: true });
 cpSync(r("tools/make_app_icon.sh"), d("tools/make_app_icon.sh"));
-// launchers, grouped by OS folder (each: device Editor + no-hardware Library).
+// launchers, grouped by OS folder (each: device Editor + hardware-free Library).
 // Source lives in src/launchers/<OS>/ but ships flat at the ZIP root (<OS>/).
 for (const osdir of ["macOS", "Linux", "Windows"]) mkdirSync(d(osdir), { recursive: true });
 for (const launcher of [

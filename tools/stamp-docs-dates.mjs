@@ -1,4 +1,4 @@
-// Keep the docs' freshness dates honest from git history - no manual upkeep:
+// Keep the docs' freshness dates honest from git history, automatically:
 //   - docs/*.html: the JSON-LD "dateModified" of each doc page.
 //   - docs/sitemap.xml: each URL's <lastmod>.
 //
@@ -7,11 +7,11 @@
 //
 // Each page's date is the committer date of the newest commit that changed the
 // file's CONTENT - commits that only rewrote a date line (i.e. this script's own
-// commits) are skipped, so re-running is a no-op and --check is stable (a plain
+// commits) are skipped, so re-running leaves the files as they are and --check is stable (a plain
 // `git log -1` would loop: the stamp commit becomes the newest change, bumping
-// the date, forever). datePublished is never touched. Zero deps (git + node
+// the date, forever). datePublished stays as written. Zero deps (git + node
 // built-ins). Runs from the npm `version` lifecycle; also run it after editing a
-// doc page. Needs full history - on a shallow clone --check no-ops with a notice.
+// doc page. Needs full history - on a shallow clone --check prints a notice and skips.
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -39,7 +39,7 @@ const DATE_ONLY_LINE = /^\s*("dateModified":|<lastmod>)/;
 // skipping commits whose only change to the file was a date line.
 function contentDate(file) {
     const log = git(["log", "--format=%H %cs", "--", file]).trim();
-    if (!log) return null; // untracked / no history
+    if (!log) return null; // untracked / history missing
     const rows = log.split("\n").map((l) => [l.slice(0, l.indexOf(" ")), l.slice(l.indexOf(" ") + 1)]);
     for (const [hash, date] of rows) {
         const diff = git(["show", "--format=", "--unified=0", hash, "--", file]);
@@ -49,7 +49,7 @@ function contentDate(file) {
             .map((l) => l.slice(1));
         if (changed.some((l) => !DATE_ONLY_LINE.test(l))) return date; // real content → this is the date
     }
-    return rows[rows.length - 1][1]; // date-only history (shouldn't happen) → oldest
+    return rows[rows.length - 1][1]; // date-only history (an unexpected case) → oldest
 }
 
 const check = process.argv.includes("--check");

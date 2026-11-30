@@ -3,8 +3,8 @@
 #
 #   APPLE_ID=… APPLE_TEAM_ID=… APPLE_APP_PASSWORD=… tools/bundle/notarize.sh <file>
 #
-# Submits and polls here rather than using `notarytool submit --wait`, whose
-# polling aborts on the first transient network error (e.g. NSURLError -1009/
+# Submits and polls here. `notarytool submit --wait` has its own polling, which
+# aborts on the first transient network error (e.g. NSURLError -1009/
 # -1001 during a slow Apple queue); here a blip is just one failed poll.
 # Exits 0 only on Accepted; on Invalid/Rejected it prints the notary log and
 # exits 1.

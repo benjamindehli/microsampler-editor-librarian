@@ -35,7 +35,7 @@ MANIFEST
 #   before PyInstaller builds the exe, so as to inject date/other infos into it.
 *.manifest
 *.spec
-# PyInstaller specs under tools/bundle/ are SOURCE, not build output
+# PyInstaller specs under tools/bundle/ are SOURCE files
 !tools/bundle/*.spec
 
 # Installer logs
@@ -243,13 +243,13 @@ src/native-tools/*.bin
 src/native-tools/*.mid
 
 # Korg's original installer - needed only for the reverse-engineering tools
-# (tools/re/); do NOT commit it (copyrighted software, not ours to publish)
+# (tools/re/); keep it out of commits (copyrighted software, Korg's to publish)
 microSAMPLER Editor.pkg/
 
-# Korg's owner's manual - local reference only; do NOT commit (Korg copyright)
+# Korg's owner's manual - local reference only; keep it out of commits (Korg copyright)
 *.pdf
 
-# build tooling (esbuild) + output - dev-only, never committed
+# build tooling (esbuild) + output - dev-only, kept out of commits
 node_modules/
 dist/
 release/

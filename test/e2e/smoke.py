@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """End-to-end smoke test: boot the mock bridge, drive the web app in a headless
-browser, and assert it loads and the core interactions work with NO page or
-console errors. Catches frontend regressions the unit/offline suites can't,
+browser, and assert it loads and the core interactions work with ZERO page or
+console errors. Catches frontend regressions that only a browser shows,
 e.g. a module that throws at import time.
 
 Dev/CI only - needs Playwright:
@@ -49,7 +49,7 @@ def make_msmpl(path):
 def stub_github(pg):
     """Stub the update-check (api.github.com) so the smoke is deterministic offline
     - an unreachable GitHub otherwise logs CORS/network console errors. The tag is
-    older than any real release, so no update toast appears."""
+    older than any real release, so the update toast stays hidden."""
     pg.route('**api.github.com**', lambda r: r.fulfill(
         status=200, content_type='application/json',
         body='{"tag_name": "v0.0.0", "html_url": ""}'))
@@ -89,7 +89,7 @@ def run_checks(wav_path):
         page.locator('#playhead').wait_for(state='visible', timeout=3000)
         page.locator('#audition-btn').click()      # stop
 
-        # every view renders without error
+        # every view renders cleanly
         for view in ('effect', 'patterns', 'utility', 'samples'):
             page.locator('.view-btn[data-view="%s"]' % view).click()
             page.wait_for_timeout(400)
@@ -127,7 +127,7 @@ def run_checks(wav_path):
             "() => document.querySelectorAll('#pe-roll .pe-note').length === 1", timeout=3000)
         page.locator('#pe-save').click()
         page.wait_for_function("() => !document.querySelector('#pattern-editor').open", timeout=6000)
-        # the edited pattern is no longer empty after the save round-trips
+        # the edited pattern shows as filled after the save round-trips
         page.wait_for_function(
             "(i) => { const c = document.querySelectorAll('.pattern-card')[i];"
             " return c && !c.classList.contains('is-empty'); }",
@@ -218,7 +218,7 @@ def run_checks(wav_path):
         pg2.locator('#device-help-retry').click()
         pg2.locator('#device-help').wait_for(state='hidden', timeout=8000)
         # onConnected hides the helper BEFORE its bank fetch resolves, so wait
-        # for the name rather than reading it at once (raced on slow CI runners)
+        # for the name to appear (reading it at once raced on slow CI runners)
         pg2.wait_for_function(
             "() => document.querySelector('#bank-name').textContent.trim() === 'MOCKBANK'",
             timeout=8000)

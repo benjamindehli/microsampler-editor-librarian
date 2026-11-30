@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read Korg microSAMPLER ".msmpl_bank" files (the bank backups Korg's original
-editor saved) and extract their samples, patterns and bank blob. Works without
-the hardware.
+editor saved) and extract their samples, patterns and bank blob. Works with the
+hardware disconnected.
 
 The file is a tree of 8-byte-tagged "6150…" chunks (32-byte header: 4B "6150",
 4B tag, u16 header-size=0x20, u32 payload-size, …):
@@ -16,7 +16,7 @@ The file is a tree of 8-byte-tagged "6150…" chunks (32-byte header: 4B "6150",
 BnkP, the 36 SmpD param blobs and MfxD are byte-identical to the sections of
 the device's own 0x974-byte bank blob (checked against a device backup of the
 same bank), so extract also rebuilds that blob as bank.bin - what RESTORE
-sends. Its 16 bytes @0x940 aren't in the file: the original editor's
+sends. Its 16 bytes @0x940 come from outside the file: the original editor's
 BankWrite fills each from SequenceData::getSequenceLength() = the pattern's
 bar count (u16 BE @0x0A of the SEQP blob, 0 if under 1308 bytes).
 
@@ -140,7 +140,7 @@ def bar_count(blob):
 
 def bank_blob(bank):
     """Rebuild the device's 0x974-byte bank blob from a parsed bank, or None
-    when the file lacks a section (then there's nothing safe to restore)."""
+    when the file lacks a section (then a restore would be unsafe)."""
     params = [s.get('param') for s in bank['samples'][:36]]
     if bank['param'] is None or bank['effect'] is None or \
             any(p is None or len(p) != 64 for p in params):
@@ -176,9 +176,9 @@ def extract_bytes(data, outdir, source_name=None):
             f.write(blob)
         manifest['seq_lengths'] = list(blob[0x940:0x950])
     n = 0
-    # use the loop index (not the parsed dict value) for the filename, bounded to
-    # the device's 36 pads - keeps the path provably inside outdir (no traversal
-    # from a malformed bank) regardless of how many chunks the file declares.
+    # use the loop index for the filename (the parsed dict value is ignored),
+    # bounded to the device's 36 pads - keeps the path provably inside outdir
+    # (safe from traversal by a malformed bank) regardless of how many chunks the file declares.
     for i, s in enumerate(bank['samples']):
         if i > 35:
             break

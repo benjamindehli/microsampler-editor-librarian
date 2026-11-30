@@ -23,7 +23,7 @@
 .hw-dialog h3 span {
     color: var(--amber);
 }
-/* cap the width so a longer warning wraps instead of stretching the dialog
+/* cap the width so a longer warning wraps and the dialog keeps its width
    (matches .confirm-body / .help-body, which constrain their body content) */
 .hw-dialog .warn {
     font-size: 0.68rem;

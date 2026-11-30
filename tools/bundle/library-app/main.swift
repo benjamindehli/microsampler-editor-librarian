@@ -1,8 +1,8 @@
 // microSAMPLER Library - Dock-app shell (macOS 12+).
 //
-// A plain frozen (PyInstaller) process has no macOS app lifecycle: it can't
-// receive reopen events (double-clicking the "running" app does nothing),
-// has no ⌘Q, and lingers as an invisible ghost after its browser window
+// A plain frozen (PyInstaller) process lacks a macOS app lifecycle: it ignores
+// reopen events (double-clicking the "running" app has no effect), lacks
+// ⌘Q, and lingers as an invisible ghost after its browser window
 // closes - which also confuses LaunchServices into "The application is not
 // open anymore" states. This tiny NSApplication supervises the frozen
 // library bridge (Contents/Resources/bridge/) as a child process and gives
@@ -11,9 +11,9 @@
 //   • Dock click / app reopen → open the UI window (again)
 //   • ⌘Q / Quit → SIGTERM the bridge (its clean-shutdown path) and exit
 //   • bridge exits by itself (web QUIT button, 2-min idle-exit) → shell
-//     quits too, so the Dock icon never outlives the server
+//     quits too, so the Dock icon always goes with the server
 //
-// Built by make_library_app.sh with plain swiftc - no Xcode project.
+// Built by make_library_app.sh with plain swiftc, straight from this file.
 import AppKit
 import Foundation
 
@@ -40,12 +40,12 @@ func bridgeIsUp() -> Bool {
 }
 
 // timestamped shell log next to the bridge's own library.log, so a slow or
-// failed launch pins the exact step (which browser, how long) instead of
-// leaving us guessing - this whole file has no other visible output.
+// failed launch pins the exact step (which browser, how long) - this log is
+// the only visible output of this whole file.
 let shellLogPath: String = {
     let path = ("~/Library/Application Support/DehliMusikk/microSAMPLER Library/shell.log"
                 as NSString).expandingTildeInPath
-    // on a first launch the bridge hasn't created the folder yet
+    // on a first launch the shell runs before the bridge creates the folder
     try? FileManager.default.createDirectory(atPath: (path as NSString).deletingLastPathComponent,
                                              withIntermediateDirectories: true)
     return path
@@ -102,7 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ note: Notification) {
         quitting = true
         // SIGTERM → the bridge's signal handler closes down cleanly (the same
-        // proven path as Ctrl+C); no HTTP round-trip needed at quit time
+        // proven path as Ctrl+C), so quitting skips an HTTP round-trip
         child?.terminate()
     }
 
@@ -134,7 +134,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         p.terminationHandler = { proc in
             DispatchQueue.main.async {
                 // the bridge ended on its own (web QUIT button, idle-exit, or
-                // a crash) - the Dock icon must not outlive the server
+                // a crash) - the Dock icon has to go with the server
                 if !self.quitting {
                     shellLog("child bridge exited (status \(proc.terminationStatus)), quitting shell")
                     NSApp.terminate(nil)

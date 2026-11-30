@@ -1,6 +1,6 @@
 """Offline test of the Editor app daemon's backup-folder guard
-(tools/bundle/editor_daemon.secure_dir): the ROOT daemon must never follow a
-symlink or use a folder another account owns or can write. Runs unprivileged:
+(tools/bundle/editor_daemon.secure_dir): the ROOT daemon must refuse every
+symlink and every folder another account owns or can write. Runs unprivileged:
 `owner` is the current uid here (root in the real daemon)."""
 import os
 import stat
@@ -29,12 +29,12 @@ for sub in ('DehliMusikk', 'DehliMusikk/microSAMPLER Editor', path):
     assert stat.S_ISDIR(st.st_mode) and stat.S_IMODE(st.st_mode) == 0o755, sub
 assert D.secure_dir(path, base, owner=me)     # existing + intact: still fine
 
-# a pre-planted symlink at any level is refused, and NOT followed
+# a pre-planted symlink at any level is refused, and its target stays untouched
 base = fresh_base()
 target = tempfile.mkdtemp()
 os.symlink(target, os.path.join(base, 'DehliMusikk'))
 assert not D.secure_dir(os.path.join(base, 'DehliMusikk', 'x'), base, owner=me)
-assert os.listdir(target) == []                # nothing created through it
+assert os.listdir(target) == []                # the target stays empty
 
 # a component owned by someone else is refused
 base = fresh_base()
@@ -51,7 +51,7 @@ base = fresh_base()
 open(os.path.join(base, 'DehliMusikk'), 'w').close()
 assert not D.secure_dir(os.path.join(base, 'DehliMusikk', 'x'), base, owner=me)
 
-# a world-writable base WITHOUT the sticky bit is refused (entries replaceable)
+# a world-writable base LACKING the sticky bit is refused (entries replaceable)
 base = fresh_base()
 os.chmod(base, 0o777)
 assert not D.secure_dir(os.path.join(base, 'x'), base, owner=me)

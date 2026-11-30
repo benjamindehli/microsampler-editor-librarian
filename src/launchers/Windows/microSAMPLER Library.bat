@@ -1,8 +1,8 @@
 @echo off
 REM Double-clickable LIBRARY-mode starter for Windows - browse, play and export
 REM the samples in microSAMPLER bank backups (original Korg ".msmpl_bank" files,
-REM or this app's ".zip" backups) with NO hardware connected. Library mode never
-REM touches USB, so no WinUSB/Zadig driver setup is needed - just Python 3.
+REM or this app's ".zip" backups) with the hardware DISCONNECTED. Library mode
+REM stays off USB, so it skips the WinUSB/Zadig driver setup - just Python 3.
 
 setlocal
 title microSAMPLER Library
@@ -28,7 +28,7 @@ if not defined PY (
   exit /b 1
 )
 
-REM library mode has its own port (8766) so it never clashes with a device bridge
+REM library mode has its own port (8766) so it runs alongside a device bridge
 echo Opening http://localhost:8766 in your browser...
 start "" "http://localhost:8766"
 

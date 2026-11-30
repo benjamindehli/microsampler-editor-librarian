@@ -1,7 +1,7 @@
 // Unit tests for the pattern editor's SMF writer (src/web-editor/functions/smfWrite.js).
 // Builds an SMF from a note model, parses it back with a minimal reader, and
 // checks notes / name / keyboard-sample survive - the offline guard on the save
-// path before it reaches the (proven) Python smf_to_pattern. node:test, no deps.
+// path before it reaches the (proven) Python smf_to_pattern. node:test, dependency-free.
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -38,7 +38,7 @@ function readSmf(u8) {
     };
     while (off < u8.length) {
         tick += vlq();
-        if (u8[off] & 0x80) status = u8[off++]; // our writer never uses running status
+        if (u8[off] & 0x80) status = u8[off++]; // our writer writes a status byte on every event
         if (status === 0xff) {
             const meta = u8[off++],
                 len = vlq(),

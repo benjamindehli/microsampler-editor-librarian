@@ -3,8 +3,8 @@
 // top-level folder <name>-v<version>/ so it unzips tidily.
 //
 // Run AFTER `npm run build` (the `pack` npm script chains them). Pure Node: a tiny
-// ZIP writer (deflate via zlib + a CRC32 table), so there's no dependency on a
-// `zip` binary and it behaves the same on macOS/Linux/Windows. Unix file modes are
+// ZIP writer (deflate via zlib + a CRC32 table), so Node alone writes the
+// archive and it behaves the same on macOS/Linux/Windows. Unix file modes are
 // carried into the archive's external attributes, so the launchers stay executable
 // after unzip.
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -56,7 +56,7 @@ function buildZip(files) {
         const data = readFileSync(f.abs);
         const crc = crc32(data);
         const comp = deflateRawSync(data, { level: 9 });
-        const store = comp.length >= data.length; // never inflate tiny/incompressible files
+        const store = comp.length >= data.length; // store tiny/incompressible files as they are
         const method = store ? 0 : 8;
         const payload = store ? data : comp;
         const nameBuf = Buffer.from(`${base}/${f.rel}`, "utf8");

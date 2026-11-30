@@ -19,7 +19,7 @@ addEventListener("msmpl-theme", () => {
     });
 });
 // the pattern editor reports the one changed pattern after a save (detail = the
-// updated pattern JSON) - update just that card, no full re-receive
+// updated pattern JSON) - update just that card, skipping a full re-receive
 addEventListener("msmpl-pattern-changed", (e) => applyPattern(/** @type {CustomEvent} */ (e).detail));
 
 // live progress from the bridge (one SSE event per pattern read)
@@ -211,8 +211,8 @@ function drawRoll(canvas, p, rgb) {
 // transport, so only one pattern plays at a time.
 let playing = null; // { pattern, btn } currently transport-playing, or null
 
-// Approximate play sweep on the card's mini-roll (the app can't read the device's
-// true position): a rAF line over the pattern's duration (bars × 4 beats at the
+// Approximate play sweep on the card's mini-roll (an estimate, as the device's
+// true position is unreadable): a rAF line over the pattern's duration (bars × 4 beats at the
 // bank BPM, ticks == bars×384 so it maps linearly), looping like the device does.
 let pStop = null,
     pPlayhead = null;
@@ -251,8 +251,8 @@ async function playPattern(p, btn) {
         return;
     } // click again = stop
     // switching patterns: just revert the previous button - the new /play stops
-    // it on the device itself (atomically), so we DON'T fire a separate /stop
-    // (two racing requests sometimes restarted the OLD pattern).
+    // it on the device itself (atomically), so the app sends /play only. (A
+    // separate /stop raced it and sometimes restarted the OLD pattern.)
     if (playing) playing.btn.classList.remove("playing");
     playing = { pattern: p.pattern, btn };
     btn.classList.add("playing");
@@ -296,7 +296,7 @@ function importPatternSmf(q) {
                 body: await f.arrayBuffer()
             });
             tick(`⇧ pattern ${q + 1}: ${r.note_count} notes, ${r.bars} bars written`);
-            applyPattern(r); // single-card update (no full re-receive)
+            applyPattern(r); // single-card update (skips a full re-receive)
         } catch (e) {
             tick(`⚠ pattern import failed: ${e.message}`);
         }
@@ -316,7 +316,7 @@ async function initPattern(q, recorded) {
     try {
         const r = await apiJson(`/api/pattern/${q}/init`, { method: "POST" });
         tick(`pattern ${q + 1} initialized`);
-        applyPattern(r); // single-card update (no full re-receive)
+        applyPattern(r); // single-card update (skips a full re-receive)
     } catch (e) {
         tick(`⚠ init failed: ${e.message}`);
     }
@@ -324,7 +324,7 @@ async function initPattern(q, recorded) {
 
 $("#patterns-refresh").onclick = () => loadPatterns();
 
-// REC - press the device's [REC] button (NRPN); fire-and-forget, no readback,
+// REC - press the device's [REC] button (NRPN); fire-and-forget, one way,
 // so the user watches the device screen (arm → start → end). Mirrors SAMPLING.
 $("#pattern-rec").onclick = () =>
     apiJson("/api/pattern/rec", { method: "POST" })

@@ -158,7 +158,7 @@ function fxEnabledMap() {
 // currently-ACTIVE member of a swap pair (Reverb Time long/short, LFO
 // Frequency/Sync Note, delay Time-Ratio pairs…). The device does the same
 // internally when the physical knob is used; assigning the inactive twin
-// explicitly makes the device display INVALID - so the app never offers it.
+// explicitly makes the device display INVALID - so the app offers only the active one.
 function fxSnapKnob(idx) {
     for (const s of fxDesc().swaps) {
         const on = FX_PRED[s.when](state.fx.vals[s.cond]);
@@ -253,7 +253,7 @@ for (const k of [0, 1])
     };
 
 // The panel's FX EDIT 1/2 knobs transmit plain MIDI CC (Korg's Effect
-// Control 1/2 = CC#12/13), not SysEx - map them onto the assigned params.
+// Control 1/2 = CC#12/13) - map them onto the assigned params.
 // The 0..127 CC sweep covers the param's full display range.
 const FX_KNOB_CC = [12, 13];
 export function onCC(evt) {

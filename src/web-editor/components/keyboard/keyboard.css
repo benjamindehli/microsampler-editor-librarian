@@ -166,8 +166,8 @@
     background: linear-gradient(rgb(var(--amber-rgb)), rgb(var(--amber-dk-rgb)));
     color: #1a1a1e;
 }
-/* selection outline. A white key keeps its z-index (below the black keys) so its
-   full rectangle doesn't cover the overlapping blacks; only a selected black key
+/* selection outline. A white key keeps its z-index (below the black keys) so the
+   overlapping blacks stay above its full rectangle; only a selected black key
    rises above. */
 .pkey.sel {
     outline: 2px solid var(--amber);
@@ -228,9 +228,9 @@
 }
 
 /* ── play-mode emphasis ──────────────────────────────────────────────────── */
-/* SAMPLE mode: each key triggers its own pad, so keys with no sample get a dark,
-   recessed tone and the loaded ones stand out. Use opaque colours, not opacity:
-   translucent black keys let the white-key seams show through. A sounding key
+/* SAMPLE mode: each key triggers its own pad, so empty keys get a dark,
+   recessed tone and the loaded ones stand out. Use opaque colours, since with
+   opacity translucent black keys let the white-key seams show through. A sounding key
    still lights amber via the rule above. */
 .keybed.mode-sample .pkey.white:not(.used):not(.sounding) {
     background: linear-gradient(#2e2e35, #202026);

@@ -6,7 +6,7 @@ and emit src/web-editor/functions/fxData.js.
 The tables live in BSS (EffectParameterTable::m_fxTypes @0x39f420, 22 x 68B;
 ::m_fxParameters @0x399120, 22 x 32 x 36B) and are populated by static-init
 code, so this script INTERPRETS the initializer (plain `mov [abs], imm` +
-juce::String(const char*) calls) instead of reading data sections.
+juce::String(const char*) calls).
 
 Field maps (from EffectParameterAccessor disassembly):
   FxParamDescriptor (36B): +0 String name, +4 visible, +8 min, +0xc max,
@@ -156,7 +156,7 @@ def extract(mem, strs):
 
 
 def xml_tables():
-    """The ms/Hz value tables (not in valueTables.js)."""
+    """The ms/Hz value tables (the ones outside valueTables.js)."""
     raw = open(XML, encoding='utf-8', errors='replace').read()
     out = {}
     for tbl in ['FxDelay_0_30', 'FxDelay_0_50', 'FxDelay_0_350',

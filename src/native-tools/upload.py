@@ -5,8 +5,8 @@ microSAMPLER sample UPLOAD (host -> device).
 Mirrors SampleWrite::process from the original editor:
   1. func 0x42 (ss|0x40) + 8-byte header (7-bit enc)  -> ACK
      (funcs 0x23/0x27 = ok, 0x28/0x29 = error)
-  2. raw 16-bit BIG-endian PCM straight to bulk OUT in 0x4000-byte blocks, no framing
-     (no marker in this direction - verified in DirectUsbAccessBase::sendCommand)
+  2. raw 16-bit BIG-endian PCM straight to bulk OUT in 0x4000-byte blocks, unframed
+     (unmarked in this direction - verified in DirectUsbAccessBase::sendCommand)
      -> ACK (funcs 0x21/0x23 = ok, 0x22/0x24 = error)
   3. func 0x44 ss + 64-byte param blob (7-bit enc) -> ACK
 
@@ -15,7 +15,7 @@ with linear interpolation to the nearest supported rate (48/24/12/6 kHz) unless
 --rate forces one.
 
 SAFETY: this OVERWRITES the target slot on the device. Test on a FREE slot.
-`--dry-run` converts and prints everything without touching the device.
+`--dry-run` converts and prints everything and leaves the device alone.
 NOTE: after `--header-only` the device may sit waiting for PCM - power-cycle it
 before doing anything else.
 
@@ -46,14 +46,14 @@ def load_wav(path):
     """-> (list of per-channel array('h'), rate)"""
     try:
         w = wave.open(path, 'rb')
-    except (wave.Error, EOFError) as e:        # not a WAV → ValueError, so the
+    except (wave.Error, EOFError) as e:        # other files → ValueError, so the
         raise ValueError(f"not a PCM WAV file ({e})") from None   # bridge 400s it
     with w:
         nch, width, rate, nframes = (w.getnchannels(), w.getsampwidth(),
                                      w.getframerate(), w.getnframes())
         raw = w.readframes(nframes)
     if nch not in (1, 2):
-        # ValueError, NOT SystemExit: the bridge calls load_wav for HTTP uploads
+        # ValueError: the bridge calls load_wav for HTTP uploads
         # and SystemExit (a BaseException) would kill its handler thread silently
         raise ValueError(f"unsupported channel count {nch} (mono/stereo only)")
 

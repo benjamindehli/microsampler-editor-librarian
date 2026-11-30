@@ -35,7 +35,7 @@ PACKET = 64
 #     PREFER a system libusb when one is installed (a brew/apt build is usually
 #     newer than the bundled 1.0.26 and survives more open/close cycles before
 #     the device's USB stack wedges - measured on HW), and use the bundled copy
-#     only when nothing's installed. MSAMPLER_BUNDLED_LIBUSB=1 forces the bundle.
+#     as the fallback. MSAMPLER_BUNDLED_LIBUSB=1 forces the bundle.
 # ---------------------------------------------------------------------------
 _VENDOR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vendor")
 
@@ -46,7 +46,7 @@ def _add_vendored_pyusb():
 
 def _bundled_libusb():
     """Absolute path to the libusb shared library bundled for this OS+arch, or
-    None when we don't ship one for this platform."""
+    None for a platform outside the bundle."""
     arch = platform.machine().lower()
     arch = {"x64": "amd64"}.get(arch, arch)       # normalise a stray alias
     table = {
@@ -132,7 +132,7 @@ class SysExReassembler:
 # ---------------------------------------------------------------------------
 def send_raw_blocks(ms, data, on_progress=None, block=0x4000):
     """Write a raw 8-bit bulk payload (sample PCM, pattern data) to EP OUT in
-    `block`-byte chunks, no framing. `on_progress(sent)` runs after each chunk.
+    `block`-byte chunks, unframed. `on_progress(sent)` runs after each chunk.
     Takes the MicroSampler (uses ms.dev) so the offline tests' fake devices
     exercise this loop too."""
     for off in range(0, len(data), block):
@@ -394,7 +394,7 @@ def _note_name(n):
 class MidiPrinter:
     """Decode USB-MIDI packets to readable lines: notes, CC (with NRPN/RPN
     accumulation), program change, pitch bend, aftertouch and SysEx. Real-time
-    (clock/active-sensing) is counted, not printed."""
+    (clock/active-sensing) is counted only."""
 
     def __init__(self, show=print):
         self.show = show

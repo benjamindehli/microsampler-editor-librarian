@@ -1,14 +1,14 @@
 // Browser-side audio tools for the upload dialog: decode a PCM WAV to float
 // channels, optionally convert channels / trim silence / normalize / gain /
 // fade, then re-encode a 16-bit PCM WAV the bridge accepts (it resamples to the
-// nearest device rate itself). Pure functions, no DOM - unit-tested in plain
+// nearest device rate itself). Pure, DOM-free functions - unit-tested in plain
 // node (test/unit/audioTools.test.mjs; `npm test`).
 
 // Walk a RIFF/WAVE header's chunks → { format, channels, rate, bits, dataOff,
-// dataLen } (dataOff/dataLen are 0 when there's no data chunk), or null when the
-// input isn't a RIFF/WAVE carrying a fmt chunk. Proper chunk traversal - fixed
+// dataLen } (dataOff/dataLen are 0 for a file missing its data chunk), or null
+// for any input other than a RIFF/WAVE carrying a fmt chunk. Proper chunk traversal - fixed
 // 44-byte offset assumptions break on files with LIST/INFO chunks before data.
-// The format code is NOT validated here: decodeWavPcm rejects non-PCM itself,
+// The format code is left to the callers: decodeWavPcm rejects non-PCM itself,
 // while the header-only readers (util.wavFormat, dialogs.riffFormat) accept any.
 export function readWavHeader(dv) {
     if (dv.byteLength < 12 || dv.getUint32(0) !== 0x52494646 || dv.getUint32(8) !== 0x57415645) return null;
@@ -74,10 +74,10 @@ export function decodeWavPcm(arrayBuffer) {
 const DECLICK_IN_MS = 5; // de-click fade on a trimmed start (kept short)
 const DECLICK_OUT_MS = 10; // de-click fade on a trimmed end
 const TRIM_REL_DB = 66; // "silence" = this far below the sample's own peak…
-const TRIM_FLOOR_DB = -84; // …but never treat anything above this as silence
+const TRIM_FLOOR_DB = -84; // …and anything above this always counts as sound
 
 // raised-cosine ramp 0→1 over n samples - smooth at both ends, so a fade to/from
-// zero leaves no slope discontinuity (a linear ramp can still tick audibly).
+// zero keeps the slope continuous (a linear ramp can still tick audibly).
 const rcos = (i, n) => 0.5 - 0.5 * Math.cos((Math.PI * i) / n);
 
 // True when at least one tool would alter the audio (else send the file as-is).
@@ -85,8 +85,8 @@ export function toolsActive(o) {
     return o.channels !== "keep" || o.normalize || !!o.gainDb || o.trim || (o.fadeInMs | 0) > 0 || (o.fadeOutMs | 0) > 0;
 }
 
-// Apply the selected tools. Pure: returns a fresh { channels, rate }; never
-// mutates the source. Order: channel convert → trim → normalize → gain → fade.
+// Apply the selected tools. Pure: returns a fresh { channels, rate }; the
+// source stays untouched. Order: channel convert → trim → normalize → gain → fade.
 export function processBuffer(src, o) {
     let chans = src.channels.slice();
     const rate = src.rate;
@@ -105,7 +105,7 @@ export function processBuffer(src, o) {
     //    at a non-zero sample is an instantaneous amplitude step → an audible pop,
     //    so each trimmed edge gets a raised-cosine fade. The silence threshold is
     //    RELATIVE to the sample's own peak (with an absolute floor) so a quiet
-    //    sample isn't cut into the middle of its sound.
+    //    sample keeps all of its sound.
     if (o.trim) {
         const n = chans[0].length;
         let peak = 0;
@@ -226,7 +226,7 @@ function detectOnsets(src, sensitivity, minMs) {
 
 // Nearest index to `target` where the summed channels cross zero (between i-1 and
 // i), within ±win samples; -1 if none. The waveform's zero-crossing snap uses this
-// so trim points land on a zero crossing and don't click. Pure.
+// so trim points land on a zero crossing and stay click-free. Pure.
 export function nearestZeroCrossing(channels, target, win) {
     const n = channels[0].length;
     const at = (k) => {
@@ -250,7 +250,7 @@ export function nearestZeroCrossing(channels, target, win) {
 //   { mode:'equal', count:N }                       → N equal-length pieces
 //   { mode:'transient', sensitivity:0..1, minMs }   → cut at detected onsets
 // Each segment is de-clicked (short raised-cosine at both edges) so the hard
-// cut doesn't pop. Pure: returns an array of fresh { channels, rate }.
+// cut stays pop-free. Pure: returns an array of fresh { channels, rate }.
 export function sliceBuffer(src, spec) {
     const frames = src.channels[0].length;
     let starts;

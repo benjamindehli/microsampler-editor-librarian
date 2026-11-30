@@ -5,7 +5,7 @@ Run from anywhere:  python3 tools/indexnow.py [--since WHEN] [--every-page] [--d
 
 IndexNow is how Bing, and through it the answer engines that read Bing's
 index, plus Yandex, Seznam and Naver, hear that a page changed, so they fetch
-it again now rather than whenever their crawler next comes round.
+it again now.
 
 A page counts as changed when its <lastmod> in docs/sitemap.xml differs from
 what the sitemap said at --since, or when the page is new. The dates are
@@ -108,7 +108,7 @@ def main():
         with urllib.request.urlopen(request, timeout=30) as response:
             print(f"IndexNow answered {response.status} for {len(urls)} page(s)")
     except urllib.error.HTTPError as e:
-        # 403 is a key the file does not match, 422 an address outside the
+        # 403 is a key that differs from the file, 422 an address outside the
         # key's host. Both are a setup fault worth failing on.
         print(f"IndexNow answered {e.code}: {e.read().decode(errors='replace')}")
         return 1

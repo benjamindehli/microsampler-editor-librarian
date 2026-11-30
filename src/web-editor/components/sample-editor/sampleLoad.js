@@ -2,10 +2,11 @@
 //
 // A slot is "loaded" once its decoded AudioBuffer is in state.buffers - then
 // audition/waveform are instant and the memory meter is exact. The matching
-// device format (rate/channels/frames) is cached in state.formats, which -
-// unlike the bank slot objects - PERSISTS across refreshBank(); reapplyFormats()
-// re-stamps it onto the fresh bank so a focus re-sync doesn't lose load state
-// or reset the memory meter (it would otherwise revert to unknown on focus).
+// device format (rate/channels/frames) is cached in state.formats, which
+// PERSISTS across refreshBank() while the bank slot objects are rebuilt;
+// reapplyFormats() re-stamps it onto the fresh bank so a focus re-sync keeps
+// the load state and the memory meter (left alone, both would revert to
+// unknown on focus).
 import { slotData, state } from "functions/state.js";
 import { api, wavFormat } from "functions/util.js";
 
@@ -14,8 +15,8 @@ export async function loadSampleAudio(i) {
     const s = slotData(i);
     if (s.empty) return null;
     const resp = await api(`/api/sample/${i}.wav`);
-    // sample's original BPM rides a response header (it's in the device sample
-    // header, not the bank blob) - used for the BPM chip + BPM-synced playhead
+    // sample's original BPM rides a response header (it lives in the device
+    // sample header, outside the bank blob) - used for the BPM chip + BPM-synced playhead
     const tempo = parseFloat(resp.headers.get("X-Sample-Tempo"));
     const wav = await resp.arrayBuffer();
     // read size + format before decoding: decodeAudioData may detach the buffer

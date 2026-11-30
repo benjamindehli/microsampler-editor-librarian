@@ -3,7 +3,7 @@ import { readWavHeader } from "functions/audioTools.js";
 
 // AppEl is a permissive intersection of the element types the app queries, so
 // `.value` / `.showModal()` / `.getContext()` type-check at ~180 call sites
-// without a cast each (the lookups really return Element). The trade-off: a
+// as written (the lookups really return Element). The trade-off: a
 // `$("#some-div").value` also passes. Split into typed helpers if that bites.
 /** @typedef {HTMLElement & HTMLInputElement & HTMLDialogElement & HTMLCanvasElement & HTMLAnchorElement} AppEl */
 

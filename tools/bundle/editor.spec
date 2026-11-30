@@ -5,7 +5,7 @@
 #   pyinstaller --noconfirm --distpath dist/bundle --workpath build/bundle \
 #     tools/bundle/editor.spec
 #
-# → dist/bundle/msmpl-bridge/            (onedir; NOT itself an .app - it becomes
+# → dist/bundle/msmpl-bridge/            (onedir; a plain folder that becomes
 #                                         Contents/Resources/bridge/ of the app)
 #
 # Unlike library.spec this DOES bundle src/native-tools/vendor/ - the daemon opens
@@ -25,7 +25,7 @@ a = Analysis(
     hiddenimports=['bridge', 'protocol', 'msusb', 'download', 'upload',
                    'bank', 'msmpl_bank',
                    # the vendored pyusb rides as DATA (runtime sys.path append),
-                   # so the analyzer never sees ITS imports - pull in the stdlib
+                   # so the analyzer misses ITS imports - pull in the stdlib
                    # pieces it needs at runtime
                    'ctypes', 'ctypes.util'],
     noarchive=False,

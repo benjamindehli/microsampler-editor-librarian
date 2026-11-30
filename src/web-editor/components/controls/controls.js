@@ -7,8 +7,8 @@ import { VALUE_TABLES } from "functions/valueTables.js";
 
 // Live-edit param ids, confirmed on the hardware by panel-knob capture. The
 // original editor's converter table maps level/pan/semitone/tune/velo
-// differently; these are the ids the device uses. START/END aren't live params
-// (u32 frames don't fit 14 bits): waveform.js sets them through the param blob.
+// differently; these are the ids the device uses. START/END travel in the param
+// blob (u32 frames need more than 14 bits): waveform.js sets them there.
 export const PARAM = {
     LOOP: 16,
     BPM_SYNC: 17,
@@ -196,7 +196,7 @@ function wireFader(inSel, valSel, param, fmt) {
 function setFader(inSel, valSel, v, fmt) {
     const text = fmt ? fmt(v) : String(v);
     $(inSel).value = v;
-    $(inSel).setAttribute("aria-valuetext", text); // screen readers speak "+0.0dB", not "101"
+    $(inSel).setAttribute("aria-valuetext", text); // screen readers speak "+0.0dB" (the slider value is 101)
     $(valSel).textContent = text;
 }
 
@@ -208,7 +208,7 @@ for (const [k, spec] of Object.entries(SPEC)) {
     else if (spec.kind === "seg") wireSeg(spec.ctl, param);
 }
 
-// set a control from a MODEL-space value (no dec14 - that's the wire form)
+// set a control from a MODEL-space value (dec14 already applied - the raw value is the wire form)
 function setControl(param, value) {
     const spec = SPEC[param];
     if (!spec) return;
@@ -338,7 +338,7 @@ export function syncCcBadges() {
             if (!badge) {
                 badge = document.createElement("span");
                 badge.className = "ctl-cc";
-                el.append(badge); // corner-pinned (absolute), so it never resizes the control
+                el.append(badge); // corner-pinned (absolute), so the control keeps its size
             }
             badge.textContent = isTarget && cc == null ? "LEARN" : fmtCc(cc);
         } else if (badge) {
@@ -459,7 +459,7 @@ export function handleExternalCC(cc, ccVal) {
             if (!ctl) return;
             const param = +ctl.dataset.flash;
             if (!SPEC[param]) return;
-            // no Web MIDI → nothing to learn from: keep the normal browser menu
+            // Web MIDI missing → keep the normal browser menu
             if (!learnMode && !navigator.requestMIDIAccess) return;
             e.preventDefault();
             if (learnMode) {
@@ -471,7 +471,7 @@ export function handleExternalCC(cc, ccVal) {
                         : `${who}${SPEC[param].label} has no CC assigned`
                 );
             } else {
-                // arming also switches MIDI IN on (a CC can't arrive otherwise)
+                // arming also switches MIDI IN on (a CC arrives only with MIDI IN on)
                 import("components/keyboard/keyboard.js").then((k) => k.armMidiLearn(param));
             }
         });

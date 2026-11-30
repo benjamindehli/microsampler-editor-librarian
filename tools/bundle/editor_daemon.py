@@ -4,15 +4,15 @@
 
 Runs bridge.py in DAEMON mode on the standard device port 8765:
   * device UNCLAIMED at start; claimed lazily when the editor page opens,
-    auto-released after MSMPL_IDLE_RELEASE s with no UI (so the daemon can run
-    24/7 without hogging the microSAMPLER from DAWs)
-  * backups go to /Users/Shared (a root daemon has no meaningful $HOME, and
+    auto-released once the UI has been closed for MSMPL_IDLE_RELEASE s (so the
+    daemon can run 24/7 and DAWs can still reach the microSAMPLER)
+  * backups go to /Users/Shared (a root daemon's $HOME is root's own, and
     the web UI reaches them over HTTP anyway - zip export/import/cherry-pick),
-    but only once secure_dir() has verified the path can't be redirected -
+    but only once secure_dir() has verified the path is safe from redirection -
     else the root-only FALLBACK under /Library/Application Support
   * logging is launchd's job (StandardOutPath/StandardErrorPath in the plist)
 
-Local test without the .app (unfrozen, needs sudo like the CLI bridge):
+Local test outside the .app (unfrozen, needs sudo like the CLI bridge):
   sudo python3 tools/bundle/editor_daemon.py
 """
 import os
@@ -27,13 +27,13 @@ FALLBACK = '/Library/Application Support/DehliMusikk/microSAMPLER Editor'
 
 def secure_dir(path, base, owner=0):
     """Create `path` (below the existing `base`) one component at a time and
-    verify that NO component - base included - is a symlink, a non-directory,
-    or owned by anyone but `owner` (root), and that none below base is
-    group/other-writable. /Users/Shared is writable by every account, so
-    without this another local user could pre-create DehliMusikk as a symlink
+    verify that EVERY component - base included - is a real directory (a
+    symlink fails) owned by `owner` (root), and that each one below base is
+    closed to group and other writes. /Users/Shared is writable by every account, so
+    otherwise another local user could pre-create DehliMusikk as a symlink
     and this ROOT daemon would write backups (incl. imported zip contents)
     wherever it points. Checking once at start is sound: base must be sticky
-    if world-writable, so nobody can rename or replace our root-owned entries
+    if world-writable, so only root can rename or replace our root-owned entries
     later. Returns True when the whole path is safe to use."""
     rel = os.path.relpath(path, base)
     if rel.startswith(os.pardir):
@@ -44,7 +44,7 @@ def secure_dir(path, base, owner=0):
             cur = os.path.join(cur, part)
             try:
                 os.mkdir(cur)
-                os.chmod(cur, 0o755)       # explicit: don't trust the umask
+                os.chmod(cur, 0o755)       # explicit, independent of the umask
             except FileExistsError:
                 pass
             except OSError:
@@ -80,14 +80,14 @@ def main():
     if sys.platform == 'darwin' and os.geteuid() == 0:
         data = DATA
         if not secure_dir(os.path.join(data, 'backups'), SHARED):
-            # tampered with (or hand-edited): don't follow it as root. Backups
+            # tampered with (or hand-edited): root leaves it alone. Backups
             # made before stay where they are; the log says why they're hidden.
             sys.stderr.write('WARNING: %s is a symlink, not owned by root, or '
                              'writable by others. Using %s instead\n'
                              % (data, FALLBACK))
             data = FALLBACK
             os.makedirs(os.path.join(data, 'backups'), mode=0o755, exist_ok=True)
-    elif sys.platform == 'darwin':           # unfrozen dev run without sudo
+    elif sys.platform == 'darwin':           # unfrozen dev run, plain user
         data = DATA
         os.makedirs(os.path.join(data, 'backups'), exist_ok=True)
     else:                                    # unfrozen dev / future Linux daemon
@@ -99,7 +99,8 @@ def main():
 
     if sys.platform == 'darwin' and os.geteuid() == 0:
         # launchd creates our log dir/file root-only - open them up so users
-        # can `tail` without sudo (log content is transfer chatter, not secrets)
+        # can `tail` them unprivileged (the log is transfer chatter, free of
+        # secrets)
         for path, mode in (('/Library/Logs/DehliMusikk', 0o755),
                            ('/Library/Logs/DehliMusikk/msmpl-bridge.log', 0o644)):
             try:

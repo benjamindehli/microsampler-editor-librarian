@@ -6,16 +6,17 @@ While the bridge HOLDS the device it is its single owner (libusb), and the
 browser does everything through it: live parameter edits, sample transfer,
 bank summary, and a live event stream of panel edits. In --daemon mode (the
 macOS Editor app's background service) the device is only held while the
-editor UI is open: claimed lazily on page load, auto-released after
-MSMPL_IDLE_RELEASE seconds (default 300) with no UI, or on POST /api/release.
+editor UI is open: claimed lazily on page load, auto-released once the UI
+has been closed for MSMPL_IDLE_RELEASE seconds (default 300), or on POST
+/api/release.
 
 Stdlib only (Python 3.8 compatible). Run with sudo (CoreMIDI owns the
 interface otherwise):
 
     sudo python3 bridge.py                # http://localhost:8765
     sudo python3 bridge.py --port 9000
-    python3 bridge.py --mock              # UI development without hardware
-    python3 bridge.py --library           # no-USB backup librarian (:8766)
+    python3 bridge.py --mock              # UI development on the mock device
+    python3 bridge.py --library           # USB-free backup librarian (:8766)
     sudo python3 bridge.py --daemon       # claim-on-demand background service
 
 API (JSON unless noted):
@@ -56,8 +57,8 @@ import bank as BK
 
 
 class DeviceGone(RuntimeError):
-    """A device op was attempted while open() had failed (no USB device
-    claimed) - mapped to HTTP 503 so the UI can tell 'not connected' from a
+    """A device op was attempted while open() had failed (the USB device is
+    unclaimed) - mapped to HTTP 503 so the UI can tell 'not connected' from a
     bad request."""
 
 
@@ -69,7 +70,7 @@ GONE_MSG = ('microSAMPLER disconnected (switched off, unplugged, or the '
 def usb_gone(e):
     """True for libusb NO_DEVICE ('No such device (it may have been
     disconnected)', errno ENODEV): the device was unplugged/power-cycled or
-    the host slept. The handle can't recover (a returning device
+    the host slept. The handle is dead for good (a returning device
     re-enumerates as a new one), so only a fresh open() works. Walks the
     cause/context chain: download/upload helpers may re-raise it wrapped."""
     for _ in range(5):
@@ -85,8 +86,8 @@ class TooLarge(RuntimeError):
     """A request body or zip import over its size cap - HTTP 413."""
 
 
-# Size caps, so a huge body or a zip bomb can't exhaust memory or fill the
-# disk. Generous vs real use: the device's whole sample pool is 14.6 MB and a
+# Size caps, so memory and disk stay within bounds against a huge body or a
+# zip bomb. Generous vs real use: the device's whole sample pool is 14.6 MB and a
 # full backup is ~55 files, but a WAV upload arrives before conversion, so a
 # long 24-bit/96 kHz source can be several times that.
 MAX_BODY = 256 << 20                  # any request body
@@ -101,18 +102,19 @@ WEB_ROOT = os.environ.get('MSMPL_WEB_ROOT') or \
 # where bank backups live; override with MSMPL_BACKUP_DIR (e.g. an external drive)
 BACKUP_ROOT = os.environ.get('MSMPL_BACKUP_DIR') or \
     os.path.join(os.path.dirname(os.path.abspath(__file__)), 'backups')
-# the bundled app (no terminal to Ctrl+C) may enable POST /api/shutdown so the
+# the bundled app (it runs outside a terminal, so Ctrl+C is unavailable) may
+# enable POST /api/shutdown so the
 # web UI can stop the bridge; advertised to the app via /api/status "shutdown"
 ALLOW_SHUTDOWN = os.environ.get('MSMPL_ALLOW_SHUTDOWN') == '1'
 # DAEMON mode (the launchd root daemon inside the Editor .app): start with the
 # device UNCLAIMED, lazily claim when the editor page opens, release it again
 # after the UI has been closed for MSMPL_IDLE_RELEASE seconds - so the daemon
-# can run 24/7 without hogging the microSAMPLER from DAWs. Also --daemon.
+# can run 24/7 and leave the microSAMPLER free for DAWs. Also --daemon.
 DAEMON = os.environ.get('MSMPL_DAEMON') == '1'
 IDLE_RELEASE_SECS = float(os.environ.get('MSMPL_IDLE_RELEASE', '300'))
-# the bundled LIBRARY app EXITS after this long with no UI connected (its
-# window is a browser; closing it must not leave a ghost server running
-# forever). 0/unset = never (CLI, launchers, mock, daemon).
+# the bundled LIBRARY app EXITS after this long with every UI disconnected
+# (its window is a browser; closing it must also end the server).
+# 0/unset = never (CLI, launchers, mock, daemon).
 IDLE_EXIT_SECS = float(os.environ.get('MSMPL_IDLE_EXIT', '0'))
 SRV = None           # the running HTTP server (set in main; /api/shutdown stops it)
 MIME = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css',
@@ -179,9 +181,9 @@ class Device:
 
             def _inquire(ms):
                 # A prior bridge that exited abruptly (closing the Terminal
-                # window sends SIGHUP, not a clean shutdown) leaves the device
-                # streaming MIDI clock into a pipe nobody drained - so a single
-                # un-drained inquiry reads stale bytes and times out, even though
+                # window sends SIGHUP, an abrupt exit) leaves the device
+                # streaming MIDI clock into a pipe left full of bytes - so a
+                # single un-drained inquiry reads stale bytes and times out, even though
                 # the device is fine. Drain first, and retry a few times.
                 for _ in range(3):
                     DL._drain(ms, ms_quiet=300)
@@ -196,7 +198,7 @@ class Device:
                 # Last-resort recovery after the drained retries above: a USB
                 # port reset re-enumerates the device and clears a stuck
                 # endpoint, so an intermittently wedged device often comes back
-                # without a power-cycle. A deeper wedge can need a second reset
+                # after the reset alone. A deeper wedge can need a second reset
                 # and a longer settle while macOS re-enumerates; some still need
                 # a real power-cycle (the firmware is stuck), which the final
                 # message says. A reset invalidates the handle, so reopen.
@@ -213,7 +215,7 @@ class Device:
                     try:
                         ms = _fresh_ms()
                     except Exception:
-                        continue                     # not back yet - wait longer
+                        continue                     # still re-enumerating - wait longer
                     DL._drain(ms, ms_quiet=800)      # clear a larger backlog
                     reply, cable = _inquire(ms)
                     if reply:
@@ -253,13 +255,14 @@ class Device:
 
     def maybe_claim(self):
         """Daemon mode: lazily (re)claim the device. Called when the editor
-        page loads or the bank is (re)read, not on passive status polls (the
-        menu-bar app polls /api/status and must never grab the USB device).
+        page loads or the bank is (re)read. Passive status polls leave it alone
+        (the menu-bar app polls /api/status, and that must leave the USB device
+        unclaimed).
         Failed attempts are throttled and attempts are serialized: repeated
         fast open() cycles are exactly what wedges the device's USB stack
         (see the reopen-wedge gotcha), so a second concurrent trigger (two
-        tabs, page load + focus resync) must wait and then see the first
-        attempt's outcome instead of queueing its own escalation."""
+        tabs, page load + focus resync) must wait and then share the first
+        attempt's outcome."""
         if self.ms is not None:
             return
         with self._claim_lock:
@@ -267,7 +270,7 @@ class Device:
                 return
             if time.time() - self._claim_fail_at < 10:
                 return
-            # stamp BEFORE opening, not after failing - so triggers that
+            # stamp BEFORE opening - so triggers that
             # arrive during a failing attempt are throttled too
             self._claim_fail_at = time.time()
             try:
@@ -285,7 +288,7 @@ class Device:
         if was:
             try:
                 # leave the freed device SILENT: close() stops our clock, but
-                # without a MIDI Stop the slave sequencer stays "running" and
+                # the slave sequencer stays "running" until a MIDI Stop and
                 # resumes the pattern on the next external clock - i.e. from
                 # the DAW this release is freeing the device FOR
                 self.stop_pattern()
@@ -299,8 +302,8 @@ class Device:
     def drop_if_gone(self, e):
         """If `e` says the USB device vanished, drop the dead handle and
         report it as an open failure - so status() goes 'not connected' (the
-        UI shows its connection helper), RETRY's open() isn't short-circuited
-        by the stale self.ms, and the daemon's maybe_claim() re-claims on the
+        UI shows its connection helper), RETRY's open() finds self.ms cleared
+        and does a real reopen, and the daemon's maybe_claim() re-claims on the
         next editor visit. Returns whether it was dropped."""
         if not usb_gone(e):
             return False
@@ -320,7 +323,7 @@ class Device:
         self._claim_fail_at = 0.0       # its return may be re-claimed at once
         if was:
             # tell open pages now, once: the reader catches an idle unplug
-            # too, so the helper appears without waiting for a failed op
+            # too, so the helper appears at once, ahead of any failed op
             self._emit({'type': 'device', 'connected': False, 'gone': True,
                         'error': GONE_MSG})
         return True
@@ -347,7 +350,7 @@ class Device:
                 self.lock.release()
             if err is not None:
                 if self.drop_if_gone(err):  # unplugged: the handle is dead,
-                    return                  # retrying it can never succeed
+                    return                  # retrying it always fails
                 # A real USB error (device glitch/unplug - plain read timeouts
                 # are swallowed inside _read_raw) would otherwise propagate out
                 # of this thread and kill it, silently stopping EVERY live
@@ -363,9 +366,10 @@ class Device:
 
     def _scan_cc(self, midi):
         """Forward Control Change messages as SSE events. The panel's FX EDIT
-        1/2 knobs transmit plain CC (not SysEx param changes) - the app maps
-        them onto the knob-assigned effect params. Safe to scan the flat
-        stream: status bytes (>=0x80) cannot occur inside SysEx bodies."""
+        1/2 knobs transmit plain CC - the app maps them onto the knob-assigned
+        effect params. Safe to scan the flat stream: SysEx bodies hold only
+        7-bit data bytes (<0x80), so every byte >=0x80 in the stream is a real
+        status byte."""
         i, n = 0, len(midi)
         while i < n:
             if midi[i] & 0xf0 == 0xb0 and i + 2 < n \
@@ -381,12 +385,12 @@ class Device:
         the inverse of play_note) as SSE 'note' events so the app can follow the
         last-triggered sample. Emits ALL of them - the app gates this behind its
         FOLLOW toggle (on → manual plays AND pattern playback, app- or device-
-        driven, move the selection; off → nothing follows). Device-panel pattern
-        notes are indistinguishable from manual pad notes at the MIDI level
-        (same channel, the device streams clock continuously as master and sends
-        no Start), so the toggle is the only control. Note-offs, velocity-0,
+        driven, move the selection; off → the selection stays put). Device-panel
+        pattern notes look the same as manual pad notes at the MIDI level
+        (same channel, the device streams clock continuously as master and skips
+        the Start message), so the toggle is the only control. Note-offs, velocity-0,
         off-range and keyboard-channel notes are ignored. Flat scan like
-        _scan_cc (status bytes can't occur inside a 7-bit SysEx body)."""
+        _scan_cc (a SysEx body holds only 7-bit data bytes)."""
         i, n = 0, len(midi)
         while i < n:
             hi = midi[i] & 0xf0
@@ -417,12 +421,12 @@ class Device:
     # -- long-running ops (backup/restore): one at a time, progress over SSE --
     def start_op(self, name, fn):
         with self.op_lock:                  # atomic check-then-set: two racing
-            if self.op and not self.op['done']:   # POSTs can't both start
+            if self.op and not self.op['done']:   # POSTs: only one starts
                 raise RuntimeError('another operation is already running')
             self.op = op = {'name': name, 'lines': [], 'done': False, 'ok': None}
 
-        def run():                          # writes ITS op dict, not self.op -
-            ok = False                      # which a later op may have replaced
+        def run():                          # writes ITS op dict: self.op
+            ok = False                      # may hold a later op by now
             try:
                 with self.lock:
                     self._inquire()
@@ -534,15 +538,15 @@ class Device:
 
     def _require_device(self):
         """Every device op calls this (via _inquire or directly): when open()
-        failed the bridge still serves, so ops must fail with a clear 503
-        instead of an opaque NoneType AttributeError."""
+        failed the bridge still serves, so ops must fail with a clear 503.
+        Left alone they would raise an opaque NoneType AttributeError."""
         if self.ms is None:
             if DAEMON and not self.open_error:
-                # idle-released, not failed - reconnecting is one reload away
+                # idle-released on purpose - reconnecting is one reload away
                 raise DeviceGone('device not claimed: reload the editor '
                                  'page (or press RETRY) to reconnect')
-            if self.open_error == GONE_MSG:  # unplugged, not wedged: no
-                raise DeviceGone(GONE_MSG)   # power-cycle advice
+            if self.open_error == GONE_MSG:  # unplugged, still healthy:
+                raise DeviceGone(GONE_MSG)   # skip power-cycle advice
             raise DeviceGone('device not connected%s: power-cycle it and '
                              'press RETRY' % (' (%s)' % self.open_error
                                               if self.open_error else ''))
@@ -550,7 +554,7 @@ class Device:
     def _inquire(self):
         """Fresh Device Inquiry - the original editor opens EVERY session with
         one (DeviceInquiry at the top of each UsbSession::process); the device
-        refuses dump-mode requests (func 0x29) without it. Caller holds lock."""
+        accepts dump-mode requests (func 0x29) only after it. Caller holds lock."""
         self._require_device()
         reply, _ = self.ms.device_inquiry(timeout_ms=2000, cables=(self.cable,))
         if not reply:
@@ -684,7 +688,7 @@ class Device:
     def pitch_bend(self, value, keyboard=True):
         """Pitch bend (En bb mm, ±1 octave on the device) - keyboard-mode only,
         so it is sent on the keyboard channel (global + 1) by default. 14-bit
-        value 0..16383, centre 8192 (no bend)."""
+        value 0..16383, centre 8192 (bend at rest)."""
         value = max(0, min(16383, int(value)))
         with self.lock:
             self._require_device()
@@ -701,7 +705,7 @@ class Device:
         """Stream MIDI Timing Clock (0xF8) at 24 PPQN for `bpm` in a background
         thread until stopped. The device's sequencer is a SLAVE under external
         transport - Start only sets it running; the clock is what advances it
-        (so without this, Start does nothing). The device must have GLOBAL >
+        (so Start relies on this clock). The device must have GLOBAL >
         MIDI CLK = AUTO or EXT MIDI to follow it."""
         self._stop_clock()
         bpm = max(20.0, min(300.0, float(bpm)))
@@ -731,8 +735,8 @@ class Device:
         advances it) and send system-realtime Start (0xFA). send_short derives
         the USB-MIDI CIN automatically (0xB CC, 0xF single-byte real-time)."""
         mm = max(0, min(127, int(q) * 8))
-        # Always stop first: a pattern select (NRPN) doesn't register while the
-        # sequencer runs, and a Start during playback restarts the current
+        # Always stop first: a pattern select (NRPN) registers only while the
+        # sequencer is stopped, and a Start during playback restarts the current
         # pattern. So stop, let the device settle, then select + start.
         self._stop_clock()
         with self.lock:
@@ -793,8 +797,8 @@ class Device:
 
     def sampling_button(self):
         """'Press' the device's [SAMPLING] button (NRPN LSB 0x11, data 127). Like
-        the panel button it cycles SETUP/STANDBY → SAMPLING → SAMPLING END; the
-        device has no readback, so the app just sends presses. EXPERIMENTAL."""
+        the panel button it cycles SETUP/STANDBY → SAMPLING → SAMPLING END; its
+        state shows on the device screen only, so the app just sends presses. EXPERIMENTAL."""
         self._nrpn(0x11, 127)
         return {'ok': True}
 
@@ -806,15 +810,15 @@ class Device:
     def rec_button(self):
         """'Press' the device's [REC] button (NRPN LSB 0x02, data 127, manual
         p.46). Like the panel button it cycles SETUP/REC STANDBY → REC → REC END
-        into the device's current pattern; no readback, so the app just sends
-        presses and the device screen is the only state indicator."""
+        into the device's current pattern; its state shows on the device screen
+        only, so the app just sends presses."""
         self._nrpn(0x02, 127)
         return {'ok': True}
 
     def bank_summary(self):
-        """Bank blob only, then leave dump mode. Never request per-slot headers:
+        """Bank blob only, then leave dump mode. Per-slot headers stay unrequested:
         func 0x16 opens a dump session that only a 0x1F data dump closes (a
-        0x14 param request doesn't). Rate/length are filled in lazily by the
+        0x14 param request leaves it open). Rate/length are filled in lazily by the
         client from the WAV when a sample is downloaded."""
         self._quiesce()
         with self.lock:
@@ -823,15 +827,15 @@ class Device:
                 bank = self._fetch_bank_blob()
             except Exception:
                 # the 0x10 request may have opened a dump session before the
-                # failure (timeout / garbled reply) - abort so the device
-                # isn't stranded needing a power-cycle
+                # failure (timeout / garbled reply) - abort, which saves the
+                # device from a stuck session that only a power-cycle clears
                 self._abort_dump()
                 raise
             try:
                 slots = [self._slot_json(i, bank['sample_params'][i])
                          for i in range(36)]
             finally:
-                # never strand the device in dump mode
+                # always leave dump mode, also on failure
                 try:
                     self._leave_dump(commit=True)
                 except Exception:
@@ -853,7 +857,7 @@ class Device:
     @staticmethod
     def _slot_json(i, par):
         # empty/init slots have END == 0 (name 'INITSMPL'). flags8 bit 7 is
-        # LOOP, which init slots default on, so it can't be the empty test.
+        # LOOP, which init slots default on, so only END marks an empty slot.
         out = {'slot': i,
                'empty': par['u32_10'] in (0, 0xFFFFFFFF)}
         if not out['empty']:
@@ -872,9 +876,9 @@ class Device:
         BK.leave_dump_mode(self.ms, self.channel, commit=commit)
 
     def _abort_dump(self):
-        """Best-effort leave-dump (abort, no commit) after a mid-dump failure -
-        the device may be stranded in a select/dump session that otherwise
-        needs a power-cycle. Caller holds the lock; swallows every error
+        """Best-effort leave-dump (an abort, commit=False) after a mid-dump
+        failure - the device may be stranded in a select/dump session that
+        otherwise needs a power-cycle. Caller holds the lock; swallows every error
         (this only ever runs on an already-failing path)."""
         try:
             self._leave_dump(commit=False)
@@ -883,7 +887,7 @@ class Device:
 
     def download_wav(self, slot):
         """-> (wav_bytes, orig_tempo_bpm) or (None, None) when empty. The orig
-        BPM rides the header (not the bank blob) so the GUI can surface it (BPM
+        BPM rides the per-sample header so the GUI can surface it (BPM
         chip + playhead speed for BPM-synced samples)."""
         with self.lock:
             self._inquire()
@@ -927,9 +931,9 @@ class Device:
 
     def sample_params(self, slot):
         """Diagnostic: fetch a sample's raw 64-byte param blob (standalone
-        func 0x14, session-safe). Use this instead of `msusb.py params` for
-        repeated dumps - one-shot CLI sessions wedge the device's TX FIFO
-        (nothing drains the clock stream after exit); the bridge's reader
+        func 0x14, session-safe). Use this for repeated dumps.
+        Repeated one-shot `msusb.py params` sessions wedge the device's TX FIFO
+        (the clock stream goes undrained after exit); the bridge's reader
         keeps draining."""
         with self.lock:
             self._inquire()
@@ -941,11 +945,11 @@ class Device:
                 'bpm_sync': par['bpm_sync'], 'fx_sw': par['fx_sw']}
 
     def set_points(self, slot, start, end):
-        """Set START/END points. These are u32 frame counts - they don't fit a
+        """Set START/END points. These are u32 frame counts - they overflow a
         live 0x41 value (14-bit), and the editor binary's id converter refuses
         them - so (like the original) they go via the 64-byte param blob:
-        fetch the current blob (func 0x14, session-safe: it doesn't open or
-        close a select session), patch the two u32s, send it back (func 0x44).
+        fetch the current blob (func 0x14, session-safe: it leaves select
+        sessions alone), patch the two u32s, send it back (func 0x44).
         Fetching first means panel edits made since the bank read survive."""
         with self.lock:
             self._inquire()
@@ -961,8 +965,8 @@ class Device:
 
     def set_tempo(self, slot, bpm):
         """Set a sample's ORIGINAL BPM (sample tempo). It lives ONLY in the
-        8-byte upload header - there is no live 0x41 param for it and it is not
-        in the 64-byte param blob - so the only way to change it on an existing
+        8-byte upload header - the live 0x41 params and the 64-byte param blob
+        both leave it out - so the only way to change it on an existing
         sample is to RE-UPLOAD it (exactly what the original editor did: it
         flagged the sample and re-transmitted on TRANSMIT). We round-trip the
         same audio + param blob through the proven receive/write flows (each its
@@ -985,7 +989,7 @@ class MockDevice(Device):
         self.inquiry = {'family': 0x7f, 'member': 0x0100, 'channel': 0, 'cable': 1}
         # Synthesise voices with a real-ish shape: a short phrase of decaying
         # "plucks" (fast attack, exponential decay) over a few harmonics, so the
-        # waveform shows dynamics instead of a flat block (nice in the docs shots).
+        # waveform shows dynamics (nice in the docs shots).
         def env(k, seg):
             return math.exp(-4.5 * k / seg) * min(1.0, k / 120.0)  # attack + decay
 
@@ -1210,8 +1214,8 @@ class MockDevice(Device):
                 continue
             frames = len(s['pcm']) // 2 // (2 if s['stereo'] else 1)
             start, end = s.get('points', (0, frames - 2))
-            # like the real bank summary: no rate/stereo/frames/seconds, which
-            # aren't in the bank blob and arrive with the sample's WAV
+            # like the real bank summary: rate/stereo/frames/seconds arrive
+            # later with the sample's WAV, since the bank blob lacks them
             slots.append({'slot': i, 'empty': False, 'name': s['name'],
                           'long_name': s['name'].title(), 'tempo_bpm': s['tempo'],
                           'start': start, 'end': end, 'level': 101,
@@ -1284,7 +1288,7 @@ class MockDevice(Device):
 
 
 class LibraryDevice(MockDevice):
-    """Hardware-free LIBRARY mode (--library): no device, no fake bank - just the
+    """Hardware-free LIBRARY mode (--library): an empty bank and only the
     backup librarian (import original .msmpl_bank / our .zip, browse + play +
     download samples in the browser). Reuses MockDevice's op runner / SSE / no-op
     USB; status carries `library:true` so the app shows the library UI and hides
@@ -1292,7 +1296,7 @@ class LibraryDevice(MockDevice):
 
     def __init__(self):
         super().__init__()
-        self._slots = {}                               # no fake samples
+        self._slots = {}                               # an empty bank
 
     def status(self):
         return {'connected': True, 'library': True, 'mock': False,
@@ -1327,7 +1331,7 @@ def backup_dir(dirname):
         raise RuntimeError('invalid backup name: %r' % dirname)
     root = os.path.realpath(BACKUP_ROOT)
     src = os.path.realpath(os.path.join(root, name))
-    # contained inside BACKUP_ROOT AND a direct child (no deeper nesting)
+    # contained inside BACKUP_ROOT AND a direct child of it
     if not src.startswith(root + os.sep) or os.path.dirname(src) != root:
         raise RuntimeError('invalid backup name: %r' % dirname)
     return src
@@ -1377,7 +1381,7 @@ def backup_zip(name):
             for s in json.load(f).get('samples', []):
                 names[s.get('slot')] = s.get('name')
     except Exception:
-        pass                       # no/odd manifest: numbers + notes only
+        pass                       # missing/odd manifest: numbers + notes only
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
         for root, _dirs, files in os.walk(src):
@@ -1395,7 +1399,7 @@ def backup_zip(name):
 
 def _require_manifest(dirname):
     """(backup dir, parsed manifest.json) for an existing backup; RuntimeError
-    (→ 400) when it has no manifest. `dirname` is untrusted HTTP input,
+    (→ 400) for a backup missing its manifest. `dirname` is untrusted HTTP input,
     validated by backup_dir()."""
     src = backup_dir(dirname)
     mf = os.path.join(src, 'manifest.json')
@@ -1489,7 +1493,7 @@ def backup_patterns_zip(dirname):
 
 
 def _check_backup_writable():
-    """Friendly error when BACKUP_ROOT exists but isn't writable - happens when a
+    """Friendly error when BACKUP_ROOT exists but we lack write access - happens when a
     sudo (device) run made it root-owned and a non-root (library) run now writes."""
     if os.path.isdir(BACKUP_ROOT) and not os.access(BACKUP_ROOT, os.W_OK):
         raise RuntimeError(
@@ -1500,7 +1504,7 @@ def _check_backup_writable():
 
 def _own_backups_to_invoker():
     """When running as root via sudo, hand BACKUP_ROOT back to the user who ran
-    sudo, so non-root tools (library mode) can manage the backups. No-op unless
+    sudo, so non-root tools (library mode) can manage the backups. Acts only when
     running as root under sudo. Self-heals a backups/ left root-owned earlier."""
     uid = os.environ.get('SUDO_UID')
     if (not uid or not hasattr(os, 'geteuid') or os.geteuid() != 0
@@ -1534,7 +1538,7 @@ def import_backup_zip(data):
         if not any(n.endswith('manifest.json') for n in names):
             raise RuntimeError('not a backup zip (no manifest.json)')
         # zip-bomb guard, up front from the declared sizes (cheap) - the copy
-        # loop below re-counts the ACTUAL bytes, so a lying header can't win
+        # loop below re-counts the ACTUAL bytes, so a lying header is caught too
         if len(infos) > MAX_ZIP_FILES or \
                 sum(i.file_size for i in infos) > MAX_ZIP_BYTES:
             raise TooLarge('backup zip too large (over %d MB or %d files '
@@ -1567,7 +1571,7 @@ def import_backup_zip(data):
             shutil.rmtree(dest, ignore_errors=True)   # header stops short)
             raise RuntimeError('corrupt zip file (%s)' % e) from None  # → 400
         except BaseException:
-            shutil.rmtree(dest, ignore_errors=True)   # no half-imported backup
+            shutil.rmtree(dest, ignore_errors=True)   # remove a half-imported backup
             raise
     return os.path.basename(dest)
 
@@ -1576,7 +1580,7 @@ def import_msmpl_bank(data):
     """Convert a Korg-original .msmpl_bank (raw bytes) into a backup directory,
     so it joins the librarian like any other backup. Returns the new dir name."""
     import msmpl_bank
-    bank = msmpl_bank.parse_bank(data)               # validates (raises if not one)
+    bank = msmpl_bank.parse_bank(data)               # validates (raises on anything else)
     base = re.sub(r'[^A-Za-z0-9._-]', '', (bank['name'] or 'bank')) or 'bank'
     _check_backup_writable()
     os.makedirs(BACKUP_ROOT, exist_ok=True)
@@ -1587,9 +1591,8 @@ def import_msmpl_bank(data):
 
 def restorable_dir(dirname):
     """The backup's directory, if it can be written back to a device: RESTORE
-    sends its bank.bin, so a backup without one can't be restored. Checked
-    before the op starts, so the user gets a clear error instead of a failed
-    restore. `dirname` is untrusted HTTP input."""
+    sends its bank.bin, so only a backup with one can be restored. Checked
+    before the op starts, so the user gets a clear error up front. `dirname` is untrusted HTTP input."""
     src = backup_dir(dirname)
     if not os.path.isfile(os.path.join(src, 'manifest.json')):
         raise RuntimeError('unknown backup: %s' % dirname)
@@ -1612,8 +1615,8 @@ def list_backups():
                     m = json.load(f)
             except Exception:
                 continue
-            out.append({          # .get: a hand-edited manifest without the
-                # 'empty' flags must not 500 the whole /api/backups listing
+            out.append({          # .get: a hand-edited manifest missing the
+                # 'empty' flags must leave the /api/backups listing working
                 'dir': d, 'name': m.get('name', '?'), 'bpm': m.get('bpm'),
                 'restorable': os.path.isfile(os.path.join(BACKUP_ROOT, d,
                                                           'bank.bin')),
@@ -1632,8 +1635,8 @@ DEVICE = None        # set in main()
 
 
 def _watch_idle_exit(srv, secs, poll=5):
-    """Stop `srv` (→ clean process exit) once no SSE listener has been
-    connected for `secs`. The web UI holds an EventSource while open - in
+    """Stop `srv` (→ clean process exit) once every SSE listener has been
+    gone for `secs`. The web UI holds an EventSource while open - in
     library mode too - and the SSE handler removes dead queues within one
     ~15 s keepalive cycle of a tab closing. Startup counts as idle, so `secs`
     doubles as the grace period for the browser's first connect."""
@@ -1669,9 +1672,9 @@ class Handler(BaseHTTPRequestHandler):
     # -- helpers --------------------------------------------------------------
     def end_headers(self):
         """Hardening headers on EVERY response (JSON, static, SSE, errors):
-        no framing by another site (clickjacking - a hidden iframe of the
-        editor could trick clicks onto RESTORE/confirm), and no MIME sniffing
-        (MIME covers every file type the app ships)."""
+        framing blocked for every other site (clickjacking - a hidden iframe of
+        the editor could trick clicks onto RESTORE/confirm), and MIME sniffing
+        switched off (MIME covers every file type the app ships)."""
         self.send_header('X-Frame-Options', 'DENY')
         self.send_header('Content-Security-Policy', "frame-ancestors 'none'")
         self.send_header('X-Content-Type-Options', 'nosniff')
@@ -1698,14 +1701,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def _err(self, msg, code=500):
         # an error before the request body was read leaves it on the socket,
-        # where it would be parsed as the next keep-alive request: close instead
+        # where it would be parsed as the next keep-alive request: so close it
         if not getattr(self, '_body_read', True) and self.headers.get('Content-Length', '0') != '0':
             self.close_connection = True
         self._json({'error': str(msg)}, code)
 
     def _fail(self, e):
         """Unexpected error → 500 + traceback, EXCEPT a vanished USB device:
-        that's 'not connected' (503, like DeviceGone), not a bridge bug."""
+        that's 'not connected' (503, like DeviceGone), and the bridge is fine."""
         if DEVICE.drop_if_gone(e):
             return self._err(DEVICE.open_error, 503)
         traceback.print_exc()
@@ -1744,7 +1747,7 @@ class Handler(BaseHTTPRequestHandler):
         sys.stderr.write("  %s  %s\n" % (time.strftime('%H:%M:%S'), fmt % args))
 
     def _bad_host(self):
-        """Reject requests whose Host header isn't a loopback name. The server
+        """Accept only requests whose Host header is a loopback name. The server
         only binds 127.0.0.1, but a Host check is what defeats DNS rebinding -
         a hostile page resolving its own domain to 127.0.0.1 would otherwise
         reach these device-control routes (Host: attacker.com). Only the
@@ -1759,13 +1762,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def _cross_site(self):
         """Reject state-changing requests sent by ANOTHER site. The Host check
-        stops DNS rebinding, but not CSRF: any page can fire a no-cors POST at
+        stops DNS rebinding. CSRF needs this second check: any page can fire a no-cors POST at
         http://localhost:<port> (text/plain body, response unreadable) and the
         side effect still lands - e.g. import its own backup zip, then restore
         it over a user bank in flash. Browsers always send Origin on a POST
         (it must be exactly our own origin - another localhost port is
         another origin) and mark cross-site fetches via Sec-Fetch-Site.
-        Non-browser clients (menu-bar app, CLI, tests) send neither and pass.
+        Non-browser clients (menu-bar app, CLI, tests) omit both and pass.
         Returns True (and answers 403) when the request is cross-site."""
         origin = self.headers.get('Origin')
         if origin is not None:
@@ -2038,9 +2041,9 @@ class Handler(BaseHTTPRequestHandler):
             self._err(e, 413)                 # the keep-alive stream
         except KeyError as e:                 # missing body field
             self._err('missing field %s' % e, 400)
-        # client-input errors are 400s, not tracebacks: bad JSON / non-numeric
-        # values (ValueError incl. JSONDecodeError, TypeError), and the device
-        # methods' validation RuntimeErrors ('slot is empty', bad backup name…)
+        # client-input errors are 400s (tracebacks are for bugs): bad JSON /
+        # non-numeric values (ValueError incl. JSONDecodeError, TypeError), and
+        # the device methods' validation RuntimeErrors ('slot is empty', bad backup name…)
         except (ValueError, TypeError, RuntimeError) as e:
             self._err(e, 400)
         except Exception as e:
@@ -2111,9 +2114,9 @@ def main():
               MockDevice() if args.mock else
               Device(reader=not args.no_reader, trace=args.trace))
     if DAEMON:
-        # background service: don't claim at startup - the device stays free
+        # background service: claim lazily - the device stays free
         # for DAWs until the editor page actually opens (maybe_claim), and is
-        # released again after MSMPL_IDLE_RELEASE s without any UI connected
+        # released again once every UI has been gone for MSMPL_IDLE_RELEASE s
         print('Daemon mode: the device stays unclaimed until the editor opens, '
               'and is released after %ds without a UI.' % IDLE_RELEASE_SECS)
 
@@ -2122,11 +2125,11 @@ def main():
             while True:
                 time.sleep(15)
                 if DEVICE.listeners or DEVICE.ms is None:
-                    empty_since = None            # UI connected / nothing held
+                    empty_since = None            # UI connected / device free
                     continue
                 if DEVICE.op and not DEVICE.op['done']:
                     empty_since = None            # headless backup/restore -
-                    continue                      # never release mid-transfer
+                    continue                      # keep the device mid-transfer
                 empty_since = empty_since or time.monotonic()
                 if time.monotonic() - empty_since >= IDLE_RELEASE_SECS:
                     print('no UI for %ds, releasing the device'
@@ -2142,8 +2145,8 @@ def main():
             DEVICE.open()
         except Exception as e:
             # Serve anyway so the app can show a friendly "device not responding"
-            # panel with a Retry button (POST /api/connect), instead of the user
-            # seeing only this terminal line. Power-cycle + Retry usually recovers.
+            # panel with a Retry button (POST /api/connect), so the user sees more
+            # than this terminal line. Power-cycle + Retry usually recovers.
             DEVICE.open_error = str(e)
             print('device open failed: %s\n  → serving the editor anyway. '
                   'Power-cycle the device and click Retry (or restart).' % e)
@@ -2157,7 +2160,7 @@ def main():
     # Closing the Terminal window sends SIGHUP (service managers send SIGTERM);
     # treat them like Ctrl+C so DEVICE.close() runs and the USB interface is
     # released cleanly. Otherwise the device is left mid-stream and the next
-    # start can't get an inquiry reply until it's power-cycled.
+    # start gets an inquiry reply only after a power-cycle.
     def _graceful(*_a):
         raise KeyboardInterrupt
     signal.signal(signal.SIGTERM, _graceful)

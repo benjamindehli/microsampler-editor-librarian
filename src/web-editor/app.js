@@ -36,13 +36,13 @@ async function boot() {
     }
     setOnline(true, st);
     wireQuit(st); // bundled app: QUIT in the rail
-    // hardware-free LIBRARY mode (bridge --library): no device, just the librarian.
+    // hardware-free LIBRARY mode (bridge --library): the librarian alone.
     if (st.library) {
         enterLibraryMode(st);
         return;
     }
-    // bridge is up but couldn't claim the device (missing / wedged) - show the
-    // connection helper with a Retry button instead of failing into the editor.
+    // bridge is up but failed to claim the device (missing / wedged) - the
+    // connection helper with a Retry button takes over from the editor.
     if (!st.connected) {
         showDeviceHelp(st);
         return;
@@ -52,7 +52,7 @@ async function boot() {
 
 function enterLibraryMode(st) {
     document.body.classList.add("library-mode"); // CSS hides device-only chrome
-    // subscribe SSE here too: no device events will arrive, but the open stream
+    // subscribe SSE here too: device events stay silent here, and the open stream
     // tells the bundled app a UI is connected (its idle-exit watches listeners)
     if (!subscribed) {
         subscribeEvents();
@@ -86,7 +86,7 @@ async function onConnected(st) {
     checkForUpdate(st.version).catch(() => {}); // GitHub releases → toast
 }
 
-// The bundled app has no terminal to Ctrl+C, so its bridge enables
+// The bundled app runs outside a terminal, so Ctrl+C is unavailable and its bridge enables
 // POST /api/shutdown (advertised via status.shutdown) and the rail shows QUIT.
 function wireQuit(st) {
     const btn = $("#quit-btn");
@@ -122,14 +122,14 @@ function showDeviceHelp(st) {
 // SSE 'device' event: the bridge dropped a vanished device's dead USB handle.
 // Show the helper at once (modal dialogs sit in the top layer, ABOVE it, so
 // close them), and reload every sample on reconnect - a power-cycle reverts the
-// device's RAM bank, so the cached audio may no longer match.
+// device's RAM bank, so the cached audio may be out of date.
 export function onDeviceLost(evt) {
     $$("dialog[open]").forEach((d) => d.close());
     reloadAll = true;
     showDeviceHelp(evt);
 }
 
-// Retry claiming the device without restarting the bridge (POST /api/connect).
+// Retry claiming the device with the bridge still running (POST /api/connect).
 $("#device-help-retry").addEventListener("click", async () => {
     const btn = $("#device-help-retry");
     btn.disabled = true;
@@ -167,7 +167,7 @@ export async function refreshBank() {
         const prevName = state.bank && state.bank.name;
         state.bank = await apiJson("/api/bank");
         // a bank read cuts any notes the device was sounding (HW-observed: LOOP
-        // HOLD loops stop on a focus re-sync), so drop the latches without sending
+        // HOLD loops stop on a focus re-sync), so drop the latches and skip the
         // note-offs - otherwise pads stay lit and the next press only "releases"
         releaseLatched(false);
         // a different bank (switched on the device, or the first load) invalidates
@@ -193,7 +193,7 @@ export async function refreshBank() {
         }
         // a fresh bank (first connect, or switched on the device) → preload all its
         // samples so the meter is exact and waveforms are instant. Guarded + skips
-        // cached slots, so a same-bank re-sync is a no-op.
+        // cached slots, so a same-bank re-sync skips the load.
         if (bankChanged) loadAllSamples().catch(() => {});
     } finally {
         btn.removeAttribute("aria-busy");
@@ -216,8 +216,8 @@ function showView(name) {
 $$(".view-btn").forEach((b) => (b.onclick = () => showView(b.dataset.view)));
 
 // restore the last-open view across reloads (defaults to SAMPLES). Deferred to
-// boot() rather than module load so a saved EFFECT/UTILITY view doesn't render
-// or fetch (loadBackups) against empty state before the bridge is connected.
+// boot() so a saved EFFECT/UTILITY view renders and fetches (loadBackups) once
+// the bridge is connected. At module load the state is still empty.
 function restoreView() {
     const v = lsGet("msmpl.view");
     if (v && v !== "samples" && $(`.view-btn[data-view="${v}"]`)) showView(v);
@@ -230,7 +230,7 @@ $("#refresh-btn").onclick = () => refreshBank().catch((e) => tick("⚠ " + e.mes
 // made elsewhere on the hardware leave the GUI snapshot stale; re-reading the
 // authoritative bank blob on focus-return fixes that transparently. Guarded:
 // AUTO-SYNC toggle, online only, skip while any device op holds the lock
-// (#refresh-btn busy), debounced to 2 s so a quick click-in doesn't double-read.
+// (#refresh-btn busy), debounced to 2 s so a quick click-in reads once.
 let autoSync = lsGet("msmpl.autosync") !== "0";
 {
     const ab = $("#auto-sync");

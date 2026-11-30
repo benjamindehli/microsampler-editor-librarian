@@ -1,5 +1,5 @@
 // ESLint: bug-focused linting for the browser ES modules (dev/CI only; the app
-// ships no runtime npm dependencies). Catches what the build-free setup would
+// ships zero runtime npm dependencies). Catches what the build-free setup would
 // otherwise only surface at runtime: undefined names, unused vars/imports,
 // unreachable code, duplicate keys. Prettier owns formatting, so stylistic
 // rules are left out (see .prettierrc).
@@ -10,7 +10,7 @@ import globals from "globals";
 import simpleImportSort from "eslint-plugin-simple-import-sort";
 
 export default [
-    // generated data modules - not hand-written, don't lint
+    // generated data modules - machine-written, so lint skips them
     { ignores: ["src/web-editor/functions/valueTables.js", "src/web-editor/functions/fxData.js"] },
 
     js.configs.recommended,
@@ -31,7 +31,7 @@ export default [
             // auto-sortable import/export ordering (statements grouped, members A–Z)
             "simple-import-sort/imports": "error",
             "simple-import-sort/exports": "error",
-            // simple-import-sort sorts but doesn't format; this keeps the reordered
+            // simple-import-sort only sorts. This rule keeps the reordered
             // `{ a, b }` members space-separated (a deprecated core formatting rule;
             // move to @stylistic if a future ESLint removes it).
             "comma-spacing": ["error", { before: false, after: true }]
@@ -39,8 +39,8 @@ export default [
     },
 
     // docs site scripts: small, dependency-free browser code loaded as a classic
-    // <script> (not a module). Declare browser globals so document / window /
-    // addEventListener resolve instead of tripping no-undef.
+    // <script>. Declare browser globals so document / window /
+    // addEventListener resolve and pass no-undef.
     {
         files: ["docs/**/*.js"],
         languageOptions: {

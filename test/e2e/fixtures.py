@@ -55,8 +55,8 @@ def wait_ready(base, timeout):
 def bridge(extra_args, port, backup_dir):
     """Yield the base URL of a bridge on `port`: reuse one that's already running,
     else start one (`extra_args`, e.g. ['--mock']) with its backups in
-    `backup_dir`, and stop it afterwards. Raises RuntimeError if it never
-    becomes ready."""
+    `backup_dir`, and stop it afterwards. Raises RuntimeError if it fails to
+    become ready."""
     base = 'http://127.0.0.1:%d' % port
     proc = None
     if not wait_ready(base, 1):

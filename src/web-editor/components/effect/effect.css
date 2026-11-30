@@ -35,8 +35,8 @@
     grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
 }
 /* fixed three-zone layout (label / control / value) so the control always sits
-   in the same middle band - a select or switch with no value readout lines up
-   with the sliders' faders instead of dropping to the box floor. The value row
+   in the same middle band - a select or switch with an empty value readout lines up
+   with the sliders' faders, in the middle of the box. The value row
    is reserved even when empty to keep that middle band identical across params. */
 .fx-param {
     display: grid;

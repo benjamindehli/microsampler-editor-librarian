@@ -33,7 +33,7 @@ export async function showSlot(i, { keepWave = false } = {}) {
     if (!keepWave) await loadWave(i);
 }
 
-// Rate/length aren't in the bank blob - they arrive once the WAV is fetched
+// Rate/length live outside the bank blob - they arrive once the WAV is fetched
 // (reading headers per slot would strand the device's sample-select state).
 export function renderPoints(s) {
     const ro = $("#ro-row");
@@ -42,8 +42,8 @@ export function renderPoints(s) {
         return;
     }
     // editable START/END (device frames) - committed by waveform.js. Build the
-    // inputs once, then only update their values, so a drag redraw doesn't churn
-    // the DOM or stomp a field the user is typing in.
+    // inputs once, then only update their values, so a drag redraw keeps the DOM
+    // steady and leaves a field the user is typing in alone.
     let si = /** @type {HTMLInputElement} */ (ro.querySelector('[data-point="start"]'));
     if (!si) {
         ro.innerHTML = `<label class="ro">START <input class="ro-input" type="number" data-point="start" min="0" step="1"></label>
@@ -53,7 +53,7 @@ export function renderPoints(s) {
     const ei = /** @type {HTMLInputElement} */ (ro.querySelector('[data-point="end"]'));
     const max = (s.frames || 2) - 2;
     si.max = ei.max = String(max);
-    // not editable until the WAV (hence the frame count) has loaded - committing a
+    // editable once the WAV (hence the frame count) has loaded - committing a
     // point against an unknown length clamps to a 1-frame region (corrupts the
     // sample on the device). loadWave() re-renders to re-enable once frames known.
     si.disabled = ei.disabled = !s.frames;
@@ -86,7 +86,7 @@ export function renderChips(s) {
         );
 }
 
-// ORIG BPM lives only in the sample's upload header, so there is no live command -
+// ORIG BPM lives only in the sample's upload header, outside the live commands -
 // applying re-uploads the sample (audio + all other params preserved). A dialog
 // (like the bank name/BPM editor) makes the value + decimals legible and the
 // re-upload deliberate.
@@ -103,7 +103,7 @@ $("#td-ok").onclick = async (e) => {
     const i = state.sel,
         s = slotData(i);
     const raw = parseFloat($("#td-bpm").value);
-    // blank/garbage input must NO-OP - clamping it first would turn '' into 20
+    // blank/garbage input must leave everything as it is - clamping it first would turn '' into 20
     // and trigger the destructive re-upload at BPM 20
     if (!Number.isFinite(raw)) {
         $("#tempo-dialog").close();

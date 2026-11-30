@@ -12,7 +12,7 @@
     align-items: flex-start;
     flex: none;
 }
-/* REC: red, to read as "record" and not be confused with RECEIVE */
+/* REC: red, to read as "record", distinct from RECEIVE */
 .hw-btn.rec .hw-btn-cap {
     color: var(--err);
     border-color: color-mix(in srgb, var(--err) 45%, var(--line));

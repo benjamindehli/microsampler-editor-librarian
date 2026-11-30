@@ -1,5 +1,5 @@
 // Unit tests for the pure upload-audio DSP (src/web-editor/functions/audioTools.js).
-// Built-in node:test, no deps. Run: npm test
+// Built-in node:test, dependency-free. Run: npm test
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -109,7 +109,7 @@ test("sliceBuffer equal mode yields N contiguous segments covering the source", 
     assert.equal(
         segs.reduce((s, g) => s + g.channels[0].length, 0),
         N
-    ); // no gaps/overlap
+    ); // segments tile the buffer exactly
     for (const g of segs) assert.equal(g.channels[0].length, N / 4);
     assert.equal(segs[0].rate, RATE);
 });
@@ -128,7 +128,7 @@ test("sliceBuffer transient mode finds the onsets in a spaced-impulse signal", (
     const a = new Float32Array(N); // 4 bursts, 200 ms apart
     for (const at of [0, 9600, 19200, 28800]) for (let i = 0; i < 600; i++) a[at + i] = 0.9;
     const segs = sliceBuffer({ channels: [a], rate: RATE }, { mode: "transient", sensitivity: 0.6 });
-    // best-effort: should land near 4 (the bursts), not 1 and not dozens
+    // best-effort: should land near 4 (the bursts), between 3 and 6
     assert.ok(segs.length >= 3 && segs.length <= 6, `got ${segs.length} segments`);
 });
 
@@ -158,7 +158,7 @@ test("nearestZeroCrossing finds the closest sign change and prefers the nearer s
 });
 
 test("nearestZeroCrossing returns -1 when no crossing within the window", () => {
-    const flat = new Float32Array(500).fill(0.5); // DC, never crosses
+    const flat = new Float32Array(500).fill(0.5); // DC, stays at 0.5
     assert.equal(nearestZeroCrossing([flat], 250, 100), -1);
 });
 

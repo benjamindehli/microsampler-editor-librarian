@@ -25,7 +25,7 @@ def req(method, path, body=None, headers=None):
 # --- status -------------------------------------------------------------------
 B.ALLOW_SHUTDOWN = B.DAEMON = False    # env-independent: a shell that still
 #                                        exports MSMPL_* (after bundle testing)
-#                                        must not fail the offline suite
+#                                        must still pass the offline suite
 st, ct, data = req('GET', '/api/status')
 status = json.loads(data)
 assert st == 200 and status['mock'] is True
@@ -69,10 +69,10 @@ B.MAX_BODY = _saved_max
 print('body size cap: OK')
 
 # --- daemon-mode primitives (device release + lazy-claim throttle) --------------
-st, _, data = req('POST', '/api/release')       # nothing claimed → safe no-op
+st, _, data = req('POST', '/api/release')       # device unclaimed → safe no-op
 assert st == 200 and json.loads(data) == {'released': True, 'was_claimed': False}
 
-_dev = B.Device(reader=False)                   # real ctor - no USB touched
+_dev = B.Device(reader=False)                   # real ctor - USB left alone
 _attempts = []
 def _fail_open():
     _attempts.append(1)
@@ -93,8 +93,8 @@ assert out['was_claimed'] is True and _dev.ms is None
 print('daemon-mode primitives: OK')
 
 # --- vanished USB device (unplug / power-cycle / sleep → libusb NO_DEVICE) -------
-# The dead handle must be DROPPED: status → not connected, 503 not 500, and
-# RETRY's open() must reopen instead of short-circuiting on the stale self.ms.
+# The dead handle must be DROPPED: status → not connected, 503, and RETRY's
+# open() must find self.ms cleared and do a real reopen.
 import errno as _errno
 def _gone():
     return OSError(_errno.ENODEV, 'No such device (it may have been disconnected)')
@@ -142,19 +142,19 @@ st, _, _ = req('POST', '/api/param', _param)
 assert st == 500 and _g.ms is not None
 B.DEVICE = _saved_dev
 
-_r = B.Device(reader=False)                         # reader: exit, don't spin
-_r.ms = _DeadMS()                                   # on the dead handle forever
+_r = B.Device(reader=False)                         # reader: exits promptly
+_r.ms = _DeadMS()                                   # on the dead handle
 _t0 = time.time()
 _r._read_loop()
 assert _r.ms is None and _r.open_error == B.GONE_MSG and time.time() - _t0 < 2
 print('vanished USB device: OK')
 
-# --- library idle-exit watcher (bundled app must not linger after the UI) ------
+# --- library idle-exit watcher (bundled app quits once the UI is gone) --------
 class _FakeSrv:
     def __init__(self): self.stopped = False
     def shutdown(self): self.stopped = True
 _fs = _FakeSrv()
-B.DEVICE.listeners.append(object())              # a UI is connected → no exit
+B.DEVICE.listeners.append(object())              # a UI is connected → keeps running
 t = threading.Thread(target=B._watch_idle_exit, args=(_fs, 0.15, 0.05), daemon=True)
 t.start(); time.sleep(0.4)
 assert not _fs.stopped, 'must not exit while a listener is connected'
@@ -215,7 +215,7 @@ assert st == 200
 st, _, data = req('GET', '/api/bank')
 assert json.loads(data)['slots'][6]['name'] == 'MY KIT'
 
-# a non-WAV upload body is client input → 400, and must not kill the handler thread
+# a non-WAV upload body is client input → 400, and the handler thread survives it
 st, _, _ = req('POST', '/api/sample/7?name=BAD', body=b'this is not a wav')
 assert st == 400
 
@@ -250,7 +250,7 @@ st, _, _ = req('POST', '/api/sample/0/points',
 assert st == 400
 st, _, _ = req('POST', '/api/sample/35/points',
                body=json.dumps({'start': 0, 'end': 10}))      # empty slot →
-assert st == 400                                              # client error, not a 500
+assert st == 400                                              # client error (400)
 st, _, _ = req('POST', '/api/sample/35/name',
                body=json.dumps({'name': 'GHOST'}))            # ditto for rename
 assert st == 400
@@ -453,8 +453,8 @@ assert out['name'] == 'TESTBANK'
 assert len(out['effect']['params']) == 32          # packed @0x950 -> JSON
 assert len(out['seq_lengths']) == 16               # pattern storage units
 used = [s for s in out['slots'] if not s['empty']]
-# emptiness = END==0, not flags8 bit7 (bit7 is LOOP: a looping sample must
-# not read as empty)
+# emptiness = END==0 (flags8 bit7 is LOOP: a looping sample must read as
+# used)
 assert len(used) == 2, [s['slot'] for s in used]
 assert used[0]['name'] == 'SMPA' and used[0]['end'] == 62
 assert used[0]['loop'] is False and used[0]['bpm_sync'] == 0
@@ -469,7 +469,7 @@ with wave.open(io.BytesIO(wavbytes)) as w:
 assert wavtempo is not None                     # orig BPM rides the header
 assert real.ms.selected is None                # PCM dump closed the session
 
-# a second bank summary must work back-to-back (no stranded state)
+# a second bank summary must work back-to-back (the first left the device clean)
 out2 = real.bank_summary()
 assert out2['name'] == 'TESTBANK'
 
@@ -496,7 +496,7 @@ assert real.ms.shorts == [(0x90, 48 + 7, 100, 1),   # note on, C3+slot, cable 1
 
 # --- start/end points over the real Device path (param-blob write) -------------
 # set_points must fetch the CURRENT blob (0x14), patch ONLY the two u32s,
-# and write it back (0x44) - without opening a select session.
+# and write it back (0x44) - and leave select sessions alone.
 res_pts = real.set_points(0, 7, 55)
 assert res_pts == {'slot': 0, 'start': 7, 'end': 55}
 wp = bytes(real.ms.w_params[0])
@@ -613,7 +613,7 @@ assert rs.ms.w_bank == 4 and rs.ms.left_dump == 1
 assert bytes(rs.ms.w_samples[0][1]) == samples[0][1]      # PCM round-trips
 
 # RESTORE needs bank.bin: device backups and complete Korg .msmpl_bank imports
-# have one; a backup without it is refused up front
+# have one; a backup missing it is refused up front
 from test_msmpl import build_bank, build_full_bank
 _full = B.import_msmpl_bank(build_full_bank()[0])
 _part = B.import_msmpl_bank(build_bank('PARTIAL')[0])    # no MfxD → no bank.bin
@@ -653,10 +653,10 @@ for evil in ('..', '.', '...', '../x', 'a/b', '/etc', 'x\x00y', ''):
 assert B.backup_dir('20260604-120000').startswith(
     os.path.realpath(B.BACKUP_ROOT))            # normal labels still resolve
 
-# backups-ownership / writability (the sudo-device vs no-sudo-library case):
+# backups-ownership / writability (the sudo-device vs plain-user library case):
 # _check_backup_writable() passes on a writable BACKUP_ROOT and raises a helpful
 # "chown" message on a root-owned (non-writable) one; _own_backups_to_invoker()
-# is a safe no-op when not running as root under sudo.
+# acts only as root under sudo, so here it is a safe no-op.
 B._check_backup_writable()                       # current temp root is writable → ok
 if hasattr(os, 'geteuid') and os.geteuid() != 0:   # (root ignores perms; skip there)
     ro = tempfile.mkdtemp()
@@ -671,7 +671,7 @@ if hasattr(os, 'geteuid') and os.geteuid() != 0:   # (root ignores perms; skip t
     finally:
         os.chmod(ro, 0o755)
         B.BACKUP_ROOT = _saved_root
-B._own_backups_to_invoker()                      # no-op here (not root) - must not raise
+B._own_backups_to_invoker()                      # no-op here (non-root) - must return cleanly
 print('backups writability/ownership guard: OK')
 
 # pattern export: a backup with one recorded pattern → list / MIDI / zip
@@ -710,7 +710,7 @@ before = len(B.list_backups())
 newdir = B.import_backup_zip(zdata)
 assert newdir and newdir != res['dir']
 assert len(B.list_backups()) == before + 1
-# re-import again → distinct name (no clobber)
+# re-import again → distinct name (the first stays intact)
 newdir2 = B.import_backup_zip(zdata)
 assert newdir2 != newdir
 # sample files are named like the PADS in the zip (1-based + note + name), and
@@ -746,7 +746,7 @@ try:
     B.import_backup_zip(bad.getvalue()); raise AssertionError('accepted non-backup')
 except RuntimeError as e:
     assert 'no manifest' in str(e)
-# zip-bomb caps: too many bytes / files → TooLarge, and NO half-imported dir
+# zip-bomb caps: too many bytes / files → TooLarge, and BACKUP_ROOT unchanged (no half-imported dir)
 def _zip_of(files):
     b = io.BytesIO()
     with _zf.ZipFile(b, 'w', _zf.ZIP_DEFLATED) as z:
@@ -765,10 +765,11 @@ for _caps, _z in (((1 << 20, 1000), _bomb),
         B.import_backup_zip(_z); raise AssertionError('accepted oversized zip')
     except B.TooLarge as e:
         assert 'too large' in str(e)
-    assert sorted(os.listdir(B.BACKUP_ROOT)) == _before    # nothing left behind
+    assert sorted(os.listdir(B.BACKUP_ROOT)) == _before    # BACKUP_ROOT unchanged
 B.MAX_ZIP_BYTES, B.MAX_ZIP_FILES = _saved_caps
 # a header that UNDER-declares its size: zipfile stops at the declared size,
-# then fails the CRC → a clean client error (400), again with nothing left
+# then fails the CRC → a clean client error (400), again leaving
+# BACKUP_ROOT unchanged
 B.MAX_ZIP_BYTES = 1 << 20
 _lie = bytearray(_bomb)
 for _i in range(len(_lie) - 4):                 # patch every file_size field of

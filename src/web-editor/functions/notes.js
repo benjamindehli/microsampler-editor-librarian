@@ -1,5 +1,5 @@
 // Pure note/keyboard theory for the 36 pads (C3..B5; MIDI C3 = 48, the Korg
-// octave). A leaf module with no imports: pads.js and keyboard.js both use it,
+// octave). An import-free leaf module: pads.js and keyboard.js both use it,
 // and pads.js imports keyboard.js, which builds the piano at module-eval, so
 // defining these in either would hit a temporal dead zone through the cycle.
 // Unit-tested in test/unit/notes.test.mjs.
@@ -39,8 +39,8 @@ export const QWERTY_KEYMAP = {
 };
 export const QWERTY_OCTAVES = ["C3", "C4", "C5"]; // base of each octave = slot 0/12/24
 
-// The pad slot (0..35) a key plays at the given octave index, or null if the key
-// isn't a piano key, or the note falls outside the 36 pads (e.g. high keys at C5).
+// The pad slot (0..35) a key plays at the given octave index, or null for any
+// other key, or a note outside the 36 pads (e.g. high keys at C5).
 export function qwertySlot(code, octaveIdx) {
     const off = QWERTY_KEYMAP[code];
     if (off == null) return null;

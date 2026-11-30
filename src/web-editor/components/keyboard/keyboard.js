@@ -31,7 +31,7 @@ const isPianoSlotLatched = (slot) => latched.has("s:" + slot) || latched.has("k:
 // is `slot` lit right now: latched, or held down (typed key, mouse, MIDI note or
 // sustain pedal)? The pad grid and piano redraws use these so a held note stays
 // lit when the selection changes (e.g. FOLLOW). Like paint(), KEYBOARD mode
-// lights only the piano key, not the pad.
+// lights only the piano key.
 export const isKeySounding = (slot) => isPianoSlotLatched(slot) || heldOn(slot, false);
 export const isPadSounding = (slot) => isSlotLatched(slot) || heldOn(slot, true);
 function heldOn(slot, padOnly) {
@@ -64,8 +64,8 @@ const sendOff = (t) => send({ ...targetBody(t), on: false });
 const pianoKey = (slot) => document.querySelector(`#piano .pkey[data-slot="${slot}"]`);
 const padEl = (slot) => document.querySelector(`#pad-grid .pad[data-slot="${slot}"]`);
 function paint(slot, sounding) {
-    // always light the piano key; in KEYBOARD mode the pad isn't what's triggered
-    // (the selected sample plays pitched), so don't light the pad grid there
+    // always light the piano key; in KEYBOARD mode the selected sample plays
+    // pitched, so the pad grid is left as it is there
     pianoKey(slot)?.classList.toggle("sounding", sounding || isPianoSlotLatched(slot));
     if (mode !== "kbd") padEl(slot)?.classList.toggle("sounding", sounding || isSlotLatched(slot));
 }
@@ -153,7 +153,7 @@ export function syncKeybed() {
     $("#kb-oct-val").textContent = QWERTY_OCTAVES[octave];
     $("#keybed").classList.toggle("armed", enabled);
     $("#keybed").classList.toggle("loop-hold", loopHold);
-    // SAMPLE mode dims keys with no sample; KEYBOARD mode plays the selected
+    // SAMPLE mode dims empty keys; KEYBOARD mode plays the selected
     // sample across all keys (so the per-key sample state is irrelevant)
     $("#keybed").classList.toggle("mode-sample", mode === "sample");
     $("#keybed").classList.toggle("mode-kbd", mode === "kbd");
@@ -239,7 +239,7 @@ addEventListener(
             if (!e.repeat) setOctave(octave + (e.code === "KeyX" ? 1 : -1));
             return;
         }
-        if (QWERTY_KEYMAP[e.code] == null) return; // not a piano key → leave for shortcuts
+        if (QWERTY_KEYMAP[e.code] == null) return; // any other key → leave for shortcuts
         e.preventDefault();
         e.stopPropagation(); // a piano key is ours, even if out of range
         if (e.repeat || held.has(e.code)) return;
@@ -269,7 +269,7 @@ addEventListener(
     true
 );
 
-// never leave a note stuck if focus or tab visibility changes mid-hold
+// release every held note if focus or tab visibility changes mid-hold
 function releaseAllHeld() {
     releaseKeys();
     clickRelease();
@@ -283,7 +283,7 @@ document.addEventListener("visibilitychange", () => {
 // ── real MIDI keyboard input (Web MIDI) ───────────────────────────────────────
 // Forward a connected MIDI controller's notes to the device, honoring the current
 // SAMPLE / KEYBOARD mode. The browser only READS the controller; the bridge still
-// solely owns the device's USB, so this never contends for the port.
+// solely owns the device's USB, so the bridge keeps the port to itself.
 const MIDI_OK = !!navigator.requestMIDIAccess;
 let midiAccess = null;
 const midiHeld = new Map(); // controller note physically down → on-screen slot (null = out of range)
@@ -308,7 +308,7 @@ function midiKbd(ch) {
 }
 
 // resolve a controller note: KEYBOARD routing = raw pitch (full range), SAMPLE
-// routing = a pad (note−48, ignoring notes outside C3..B5). null = not playable.
+// routing = a pad (note−48, ignoring notes outside C3..B5). null = unplayable.
 function midiTarget(m, ch = 0) {
     const slot = m - 48,
         inRange = slot >= 0 && slot <= 35,
@@ -355,7 +355,7 @@ function midiNoteOff(m) {
     }
 }
 function midiSustain(on) {
-    // CC#64 - app-side (the device may not honor the CC itself)
+    // CC#64 - app-side (the device may ignore the CC itself)
     sustainOn = on;
     if (!on) {
         flushOffs(sustainedOff); // pedal up: release everything it was holding
@@ -444,7 +444,7 @@ async function setMidi(on) {
 }
 
 // arm MIDI Learn (optionally targeting a param), switching MIDI IN on first -
-// a controller CC can't arrive otherwise. Used by LEARN and right-click on a control.
+// a controller CC arrives only with MIDI IN on. Used by LEARN and right-click on a control.
 export async function armMidiLearn(param = null) {
     if (!MIDI_OK) return false;
     const mi = $("#midi-in");
@@ -457,7 +457,7 @@ export async function armMidiLearn(param = null) {
     return true;
 }
 
-// ── mouse/touch on the on-screen piano (works even when not armed) ────────────
+// ── mouse/touch on the on-screen piano (works armed or unarmed) ────────────
 function clickRelease() {
     if (clickSlot == null) return;
     const s = clickSlot;
@@ -506,7 +506,7 @@ $("#kb-mode-kbd").onclick = () => setMode("kbd");
     enabled = t.checked;
     t.addEventListener("change", () => setEnabled(t.checked));
 
-    // MIDI input: only offer it where Web MIDI exists (Chrome/Edge/Firefox; not Safari)
+    // MIDI input: only offer it where Web MIDI exists (Chrome/Edge/Firefox; Safari lacks it)
     if (MIDI_OK) {
         $("#midi-toggle").hidden = false;
         $("#midi-ch").hidden = false;
@@ -526,7 +526,7 @@ $("#kb-mode-kbd").onclick = () => setMode("kbd");
                 releaseMidi(); // held notes were routed under the old mapping
                 midiCh[which] = sel.value ? +sel.value - 1 : null;
                 lsSet(MIDI_CH_KEYS[which], sel.value);
-                // one channel can't route both ways: clear the other field on a clash
+                // a channel routes one way only: clear the other field on a clash
                 if (midiCh[which] != null && midiCh[other] === midiCh[which]) {
                     midiCh[other] = null;
                     lsSet(MIDI_CH_KEYS[other], "");

@@ -1,7 +1,7 @@
 // LIBRARY mode (bridge --library): a hardware-free sample librarian. Import an
 // original Korg .msmpl_bank (or this app's .zip backup), browse a bank's 36
 // pads, play each sample in the browser, and download it (or the whole bank as
-// a ZIP of WAVs). No device involved - purely the backup files on disk.
+// a ZIP of WAVs). It works purely on the backup files on disk.
 import { noteName } from "functions/notes.js";
 import { tick } from "functions/ticker.js";
 import { $, $$, apiJson, esc } from "functions/util.js";
@@ -80,7 +80,7 @@ async function renderDetail() {
             dl.download = `${(s.name || "s" + i).replace(/[^\w.-]/g, "_")}.wav`;
             dl.title = "Download WAV";
             dl.innerHTML = '<span class="ico ico-dn"></span>';
-            dl.onclick = (e) => e.stopPropagation(); // don't trigger play
+            dl.onclick = (e) => e.stopPropagation(); // keep the click from reaching the pad's play handler
             pad.append(dl);
             pad.onclick = () => toggle(i, s);
         }
@@ -90,7 +90,7 @@ async function renderDetail() {
 }
 
 // patterns (sequences) are recovered as MIDI - list the non-empty ones with a
-// per-pattern .mid download + an "all patterns" ZIP. Hidden if the bank has none.
+// per-pattern .mid download + an "all patterns" ZIP. Shown only when the bank has some.
 async function renderPatterns() {
     const dir = selDir,
         box = $("#lib-patterns");
@@ -100,7 +100,7 @@ async function renderPatterns() {
     } catch {
         return;
     }
-    if (dir !== selDir || !pats.length) return; // bank changed, or none
+    if (dir !== selDir || !pats.length) return; // bank changed, or the list is empty
     const zip = `/api/backup/${encodeURIComponent(dir)}/patterns.zip`;
     box.innerHTML =
         `<div class="lib-detail-head" style="margin-top:1.1rem">

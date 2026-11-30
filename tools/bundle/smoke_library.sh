@@ -3,7 +3,7 @@
 # serves the app in library mode on 8766, then stop it through the API.
 #
 #   MSMPL_NO_OPEN=1 tools/bundle/smoke_library.sh <frozen binary>
-# grep reads the whole response (no -q): an early exit would make curl fail
+# grep reads the whole response (so -q stays off): an early exit would make curl fail
 # with a write error (23) under pipefail.
 set -eo pipefail
 "$1" &

@@ -11,7 +11,7 @@ import { tick } from "functions/ticker.js";
 import { $, api, closestEl, jsonBody, lsGet, lsSet } from "functions/util.js";
 
 // Zoom window into the decoded buffer, in SAMPLE space [0..n]. vlen === 0 means
-// "fit on next draw". The window is global (not per-slot) and resets to fit
+// "fit on next draw". The window is global (shared by all slots) and resets to fit
 // whenever a different sample's waveform is (re)loaded.
 const MIN_SAMPLES = 32; // tightest zoom (~frame level)
 let view = { v0: 0, vlen: 0 };
@@ -98,7 +98,7 @@ function scheduleRedraw() {
 
 // The waveform is rendered to an offscreen canvas once per zoom/sample/size/theme
 // change; a marker drag then only blits that bitmap plus a dim overlay and two
-// marker lines (≈6 canvas ops a frame instead of ~W bars + trace segments).
+// marker lines (≈6 canvas ops a frame, where a full draw is ~W bars + trace segments).
 let waveCache = null;
 // per-column lo/hi/mid PER CHANNEL - returns one {los,his,mids} per channel so
 // stereo can be drawn as two lanes (mono = a single-element array).
@@ -135,7 +135,7 @@ function computePeaks(buf, n, v0, vlen, W) {
     });
 }
 
-// render the static waveform (grid + bars + trace, flat - no glow) to an
+// render the static waveform (grid + bars + trace, flat and glow-free) to an
 // offscreen canvas - done only when geometry/theme changes, so its per-column
 // cost is off the drag hot path (a drag just re-blits this bitmap)
 function buildWaveCache(buf, n, v0, vlen, W, H, rgb, hiRgb, dpr) {
@@ -231,8 +231,8 @@ function drawWave(buf, s) {
     const startX = frameToX(s.start),
         endX = frameToX(s.end);
 
-    // (re)build the offscreen waveform only when geometry/theme changed - NOT on
-    // a marker drag (only startX/endX below move), so the drag stays cheap
+    // (re)build the offscreen waveform only when geometry/theme changed - a marker
+    // drag reuses it (only startX/endX below move), so the drag stays cheap
     const key = `${v0}|${vlen}|${W}|${H}|${n}|${rgb}|${hiRgb}`;
     if (!waveCache || waveCache.key !== key || waveCache.buf !== buf)
         waveCache = { key, buf, canvas: buildWaveCache(buf, n, v0, vlen, W, H, rgb, hiRgb, dpr) };
@@ -347,7 +347,7 @@ wave.addEventListener("dblclick", () => {
 // ─────────────────────────────── start/end marker dragging · pan dragging ──
 // Points are u32 frame counts (too big for a live 0x41 value): drag updates
 // the display locally, release sends them via the param blob (POST …/points).
-// Dragging the body (not a marker) pans the zoom window instead.
+// Dragging the body, away from the markers, pans the zoom window.
 {
     let drag = null; // {mode:'start'|'end'|'pan', …}
 
@@ -386,7 +386,7 @@ wave.addEventListener("dblclick", () => {
         const m = nearMarker(ev, s);
         if (m) drag = { mode: m };
         else if (canPan()) drag = { mode: "pan", x: ev.clientX, v0: view.v0 };
-        else return; // at fit, body drag is a no-op
+        else return; // at fit, a body drag returns early
         wave.setPointerCapture(ev.pointerId);
         ev.preventDefault();
     });
@@ -417,7 +417,7 @@ wave.addEventListener("dblclick", () => {
         const mode = drag.mode;
         drag = null;
         wave.style.cursor = "";
-        // pan: redraw one final frame; panning sends nothing to the device
+        // pan: redraw one final frame; panning stays local to the display
         if (mode === "pan") {
             scheduleRedraw();
             return;
@@ -470,12 +470,12 @@ async function commitPoints(start, end) {
 }
 
 // numeric START/END entry (the editable readouts under the waveform). A blank or
-// non-numeric field falls back to the current value, so editing one point never
-// silently resets the other; edits before the sample length is known are ignored.
+// non-numeric field falls back to the current value, so editing one point keeps
+// the other as it is; edits before the sample length is known are dropped.
 $("#ro-row").addEventListener("change", (e) => {
     if (!closestEl(e.target, ".ro-input") || state.sel == null) return;
     const s = slotData(state.sel);
-    if (!s.frames) return renderPoints(s); // not ready - restore the shown values
+    if (!s.frames) return renderPoints(s); // still loading - restore the shown values
     const sv = $('#ro-row [data-point="start"]').value;
     const ev = $('#ro-row [data-point="end"]').value;
     const start = sv === "" ? s.start : Number(sv);
@@ -495,8 +495,8 @@ export function followSelect(i) {
 
 // ───────────────────────────────────────────────────────────── audition ──
 // Audition plays the sample on the device (like the pad ▶) via a MIDI note;
-// a click toggles note-on/off. The playhead is approximate: the app can't read
-// the device's true position, so a rAF line sweeps START→END over the region's
+// a click toggles note-on/off. The playhead is approximate: the device's true
+// position is unreadable, so a rAF line sweeps START→END over the region's
 // natural duration ((end−start)/rate), looping if the sample loops, mapped
 // through the zoom window. Needs the slot's WAV loaded (it is - its waveform is
 // shown); skipped otherwise.
@@ -531,14 +531,14 @@ function playbackSpeed(s) {
 
 function startPlayhead(s) {
     const buf = state.buffers.get(playingSlot);
-    if (!buf || !s.rate_hz || s.end <= s.start) return; // unknown duration → no playhead
+    if (!buf || !s.rate_hz || s.end <= s.start) return; // unknown duration → skip the playhead
     const ph = $("#playhead");
     const total = s.frames || buf.length,
         n = buf.length;
     const speed = playbackSpeed(s) || 1; // faster pitch = shorter sweep
     const regionMs = ((s.end - s.start) / s.rate_hz / speed) * 1000;
     const rev = !!s.reverse; // REVERSE → sweep END→START
-    // width read ONCE (not per frame - a per-frame clientWidth read right after
+    // width read ONCE per sweep (a per-frame clientWidth read right after
     // moving the line forces a reflow every frame); moved via transform so the
     // sweep stays compositor-only. Approximate anyway - a mid-play resize is fine.
     const width = wave.clientWidth;
@@ -590,7 +590,7 @@ $("#audition-btn").onclick = () => {
 
 // redraw the current slot's waveform from its cached buffer (markers included),
 // keeping the zoom view. Used on resize/theme change AND after a bank re-sync
-// so hardware-edited START/END points show up (they aren't live-transmitted).
+// so hardware-edited START/END points show up (they arrive only with a bank read).
 export const redrawCurrent = () => {
     if (state.sel != null && state.buffers.has(state.sel)) {
         drawWave(state.buffers.get(state.sel), slotData(state.sel));

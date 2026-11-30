@@ -27,7 +27,7 @@ swiftc -O -target "$ARCH-apple-macos12.0" \
   "$SRC/main.swift"
 
 sed "s/__VERSION__/$VERSION/g" "$SRC/Info.plist" > "$APP/Contents/Info.plist"
-# ditto, NOT cp -r: preserves the Python.framework symlink structure
+# ditto (cp -r follows symlinks): preserves the Python.framework symlink structure
 ditto "$BRIDGE" "$APP/Contents/Resources/bridge"
 [ -n "${MSMPL_ICNS:-}" ] && cp "$MSMPL_ICNS" "$APP/Contents/Resources/AppIcon.icns"
 

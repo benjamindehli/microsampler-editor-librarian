@@ -8,7 +8,7 @@
 
 echo "── microSAMPLER Editor / Librarian ────────────────────────────────"
 
-pause_exit() {                       # never vanish silently
+pause_exit() {                       # always show the error before closing
   echo "ERROR: $1"
   read -r -p "Press Return to close… " _
   exit 1
@@ -60,7 +60,7 @@ echo "the USB interface from CoreMIDI). The editor window opens by itself."
 echo "Stop the bridge with Ctrl+C."
 echo "────────────────────────────────────────────────────────────────"
 # ask for the password first, so the window watcher's timeout below only
-# covers the bridge starting up, not the time spent typing it
+# covers the bridge starting up, after the password is typed
 if ! sudo -v; then
   read -r -p "No admin password given. Press Return to close… " _
   exit 1

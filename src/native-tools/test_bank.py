@@ -61,7 +61,7 @@ class FakeMS:
                 self.selected = self.cur_sample
             self._push_sysex(bytes([0xf0, 0x42, 0x30, 0x7f, 0x42, midi[5],
                                     *P.korg_encode(hdr), 0xf7]))
-        elif func == 0x14:                     # param request: doesn't close
+        elif func == 0x14:                     # param request: keeps open
             # the select session. Also works standalone: the firmware answers
             # for the slot named in the message.
             q = midi[5] & 0x3f

@@ -4,8 +4,8 @@
 #
 # Applies src/web-editor/assets/AppIcon.png (1024x1024, transparent background,
 # pre-rendered from AppIcon.svg) with NSWorkspace - a Finder "custom icon",
-# stored in local extended attributes / resource fork. NOTE: git does not
-# preserve those, so the icon is per-machine; just re-run after cloning.
+# stored in local extended attributes / resource fork. NOTE: git drops
+# those, so the icon is per-machine; just re-run after cloning.
 #
 #   ./tools/make_app_icon.sh
 #   ./tools/make_app_icon.sh --png file.png    # use a different image

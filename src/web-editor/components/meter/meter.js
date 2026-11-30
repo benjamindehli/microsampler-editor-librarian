@@ -18,7 +18,7 @@ const MEM_BLK = 0x8000;
 export const memBlk = (b) => Math.ceil(b / MEM_BLK) * MEM_BLK;
 
 // device bytes a slot occupies - exact (frames + channels come from the loaded
-// WAV); 0 for empty or not-yet-loaded slots (loaded momentarily by preload).
+// WAV); 0 for empty or unloaded slots (loaded momentarily by preload).
 export function slotDevBytes(s) {
     if (s.empty || !s.frames || s.stereo == null) return 0;
     return memBlk(s.frames * (s.stereo ? 2 : 1) * 2);
@@ -34,8 +34,8 @@ export function renderMeter() {
     if (!state.bank) return;
     $("#mem-block").hidden = false;
     // empty/unrecorded patterns store 0xFF in the seq-length byte (init fill),
-    // NOT a real 255-block length - treat it as 0 (else 16×255×0x200 ≈ 2 MB,
-    // which can't even fit the 384 KB pool).
+    // a marker value - treat it as 0 (else 16×255×0x200 ≈ 2 MB, which is larger
+    // than the whole 384 KB pool).
     const ptrn = (state.bank.seq_lengths || []).reduce((a, b) => a + (b === 0xff ? 0 : b) * 0x200, 0);
     setMeter("smpl", sampleMemUsage(), MEM_SMPL_TOTAL);
     setMeter("ptrn", ptrn, MEM_PTRN_TOTAL);
@@ -51,8 +51,8 @@ function setMeter(which, used, total) {
 }
 export const fmtMem = (b) => (b >= 1 << 20 ? (b / (1 << 20)).toFixed(1) + "MB" : `${Math.round(b / 1024)}KB`);
 
-// Download + decode every not-yet-loaded sample, so the meter is exact and pad
-// clicks / auditions / hardware-follow are instant (no per-select transfer).
+// Download + decode every unloaded sample, so the meter is exact and pad
+// clicks / auditions / hardware-follow are instant (a select reads the cache).
 // Runs automatically on connect (app.js) with a progress bar. Uses full
 // downloads: a header-only read leaves the device in a sample-select session.
 let loadingAll = false;
@@ -74,7 +74,7 @@ export async function loadAllSamples() {
     let failed = 0;
     for (const s of todo) {
         try {
-            // per slot, so one bad download doesn't abort the rest
+            // per slot, so the rest carry on after one bad download
             await loadSampleAudio(s.slot);
             renderMeter();
             syncPads(); // light the loaded indicator

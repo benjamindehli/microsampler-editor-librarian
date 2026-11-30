@@ -25,7 +25,7 @@ RESTORE mirrors BankWrite::process (the computer-side persistence path):
   2. per sample: func 0x42 header (+ raw BE PCM if non-empty) -> ACKs.
      Empty slots are cleared with a dataSize-0 header (PCM phase skipped,
      exactly as SampleWrite does on `test esi,esi`).
-  3. per pattern: func 0x43 header w/ 3-byte size + raw data (no marker
+  3. per pattern: func 0x43 header w/ 3-byte size + raw data (unmarked
      in the OUT direction) -> ACKs.
   4. func 0x1A 01 (leave dump mode / COMMIT) -> wait func 0x4A (<=30 s; the
      device may be writing a user bank to flash).
@@ -94,7 +94,7 @@ def backup(ms, channel, bank, out, log=print, progress=True):
         bp = fetch_bank_blob(ms, channel, bank)
     except Exception:
         # the dump request may have opened a session before the failure -
-        # best-effort abort so the device isn't stranded in dump mode
+        # best-effort abort so the device leaves dump mode
         try:
             leave_dump_mode(ms, channel, commit=False)
         except Exception:
@@ -155,7 +155,7 @@ def backup(ms, channel, bank, out, log=print, progress=True):
 
 def send_sequence(ms, channel, q, data):
     """Write one pattern: func 0x43 header w/ 3-byte size -> ACK -> raw bytes
-    (CmdId 12 direct, no marker in the OUT direction) -> ACK. Mirrors
+    (CmdId 12 direct, unmarked in the OUT direction) -> ACK. Mirrors
     SequenceWrite::process; also used standalone by the bridge."""
     _drain(ms)
     ms.send_sysex(P.sequence_header_send(channel, q, len(data)))
@@ -202,7 +202,7 @@ def restore(ms, channel, bank, src, log=print, progress=True):
                          timeout_ms=10000, what='bank blob ACK (func 0x23)')
     except Exception:
         # the blob was already sent - the device may sit in dump mode waiting;
-        # best-effort abort so it isn't stranded needing a power-cycle
+        # best-effort abort so it leaves dump mode without a power-cycle
         try:
             leave_dump_mode(ms, channel, commit=False)
         except Exception:

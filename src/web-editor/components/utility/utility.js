@@ -31,7 +31,7 @@ export async function loadBackups() {
         btn.innerHTML = '<span class="hw-btn-cap">RESTORE…</span>';
         btn.onclick = () => openRestore(b);
         if (!b.restorable) {
-            // no bank.bin (an older Korg-bank import): nothing to restore from
+            // bank.bin missing (an older Korg-bank import), so RESTORE is disabled
             btn.disabled = true;
             btn.title = "Can't be restored to the device. Import the original .msmpl_bank file again to make a restorable copy.";
         }
@@ -169,7 +169,7 @@ $("#cp-copy").onclick = async () => {
         tick(`⇧ copied backup S${from + 1} → PAD ${to + 1}`);
         $("#cp-info").textContent = `✓ copied → PAD ${to + 1}`;
         await refreshBank(); // reflect the new slot
-        loadAllSamples().catch(() => {}); // eager-load it (not lazy)
+        loadAllSamples().catch(() => {}); // eager-load it
         buildCpDst(); // …in the destination list
     } catch (e) {
         tick(`⚠ copy failed: ${e.message}`);

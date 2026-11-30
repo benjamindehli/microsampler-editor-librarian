@@ -1,5 +1,5 @@
 // Slot operations: copy / swap (pad drag-and-drop) + clear (editor button).
-// All run device-side in the bridge (no audio round-trips through the browser).
+// All run device-side in the bridge (the audio stays between bridge and device).
 import { refreshBank } from "app.js";
 import { forgetSample } from "components/sample-editor/sampleLoad.js";
 import { showSlot } from "components/sample-editor/slot.js";

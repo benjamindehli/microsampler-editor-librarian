@@ -19,7 +19,7 @@ export function selectSlot(i) {
 // Refresh sel/loaded/name on the existing buttons in place. The hot paths
 // (every pad click, every preloaded sample) skip renderPads()'s 36-button
 // rebuild, which repaints the grid and drops keyboard focus to <body>. Falls
-// back to the rebuild when the grid doesn't match the bank (first render, or a
+// back to the rebuild when the grid and the bank differ (first render, or a
 // slot flipped empty↔used, which changes a pad's children/draggable).
 export function syncPads() {
     const kids = $("#pad-grid").children;
@@ -70,7 +70,7 @@ export function renderPads() {
         // Also select on pointerdown: a used pad is draggable (copy/swap), so a
         // press with the slightest movement becomes a native drag that suppresses
         // the click, leaving the pad unselected. Selecting on pointerdown makes it
-        // reliable; the ▶ corner still plays without selecting.
+        // reliable; the ▶ corner still plays and leaves the selection as it is.
         b.addEventListener("pointerdown", (e) => {
             if (e.button !== 0 || closestEl(e.target, ".pad-play")) return;
             selectSlot(s.slot);
@@ -87,8 +87,8 @@ export function renderPads() {
     syncKeybed(); // mirror used/loaded/selected onto the piano
 }
 
-// dim pads whose name doesn't match the filter box (keeps the fixed 3-col note
-// grid intact rather than hiding/reflowing pads)
+// dim pads outside the filter box match (keeps the fixed 3-col note grid
+// intact, with every pad in place)
 function applyPadFilter() {
     const q = ($("#pad-search").value || "").trim().toLowerCase();
     for (const b of $("#pad-grid").children) {
@@ -115,7 +115,7 @@ $("#pad-search").addEventListener("input", applyPadFilter);
         const play = closestEl(e.target, ".pad-play");
         if (!play) return;
         e.preventDefault();
-        e.stopPropagation(); // don't select the pad
+        e.stopPropagation(); // keep the press off the pad's select handler
         const pad = closestEl(play, ".pad");
         const slot = +pad.dataset.slot;
         if (isLoopHold()) {
@@ -134,7 +134,7 @@ $("#pad-search").addEventListener("input", applyPadFilter);
             noteOff();
         });
     }
-    // a click on ▶ must not bubble into the pad's select handler
+    // a click on ▶ stops here, before the pad's select handler
     grid.addEventListener(
         "click",
         (e) => {
@@ -168,7 +168,7 @@ $("#pad-search").addEventListener("input", applyPadFilter);
         const pad = closestEl(e.target, ".pad");
         if (!pad) return;
         const slot = +pad.dataset.slot;
-        // pad-to-pad drag → copy/swap dialog (internal drag, no files)
+        // pad-to-pad drag → copy/swap dialog (internal drag, slot data only)
         const from = e.dataTransfer.getData("application/x-msmpl-slot");
         if (from !== "" && +from !== slot) return openSlotOp(+from, slot);
         // file drop → upload to this pad; many WAVs → fill consecutive pads from here
@@ -177,15 +177,15 @@ $("#pad-search").addEventListener("input", applyPadFilter);
         if (wavs.length > 1) return uploadBatch(slot, wavs);
         state.sel = slot;
         syncPads();
-        showSlot(slot); // no await - dialog opens right away
+        showSlot(slot); // fire and forget - dialog opens right away
         openUpload(wavs[0]);
     });
 }
 
 // ── FOLLOW toggle (default ON): the app selection tracks the last sample
 // triggered on the device (manual OR pattern). events.js gates the SSE 'note'
-// → waveform.followSelect on state.follow. Device-panel patterns can't be told
-// apart from manual play, so this toggle is the only on/off control.
+// → waveform.followSelect on state.follow. Device-panel patterns and manual
+// play look the same here, so this toggle is the only on/off control.
 {
     const fb = $("#follow-hw");
     fb.checked = lsGet("msmpl.follow") !== "0";

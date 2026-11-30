@@ -12,8 +12,8 @@ import { slotData, state } from "functions/state.js";
 import { tick } from "functions/ticker.js";
 import { $, api, apiJson, clampBpm, confirmDialog, jsonBody } from "functions/util.js";
 
-// the selected file decoded to float channels (null if not a PCM WAV we can
-// process) and its raw bytes - both cached so OK doesn't re-read the file.
+// the selected file decoded to float channels (null unless it is a PCM WAV we
+// can process) and its raw bytes - both cached so OK reuses them.
 let udDecoded = null,
     udBytes = null;
 const UD_TOOL_IDS = ["ud-channels", "ud-normalize", "ud-trim", "ud-gain", "ud-fadein", "ud-fadeout"];
@@ -34,7 +34,7 @@ const fileToName = (f) =>
         .slice(0, 8) || "SAMPLE";
 
 // Bulk-load several WAVs into consecutive slots starting at `startSlot`
-// (dropping >1 file on the grid/editor). Raw upload - no audio-tools panel -
+// (dropping >1 file on the grid/editor). Raw upload - the audio-tools panel is skipped -
 // using each filename as the sample name; one confirm, sequential transfer.
 export async function uploadBatch(startSlot, files) {
     files = files.slice(0, 36 - startSlot); // clamp to the last pad
