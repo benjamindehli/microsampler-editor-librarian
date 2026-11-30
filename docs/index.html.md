@@ -12,14 +12,14 @@ A modern editor & librarian for the Korg microSAMPLER. Sample editing, effects, 
 
 ## What it is
 
-The **microSAMPLER Editor / Librarian** lets you edit and manage your Korg microSAMPLER from a modern computer. It replaces Korg's original application, which is 32-bit and won't run on macOS 10.15 or later. It talks to the hardware over USB and gives you a full graphical editor in your browser: the interface is plain web files served by a small local helper (the "bridge"), so there's nothing to build. Get it as a [signed desktop app](https://benjamindehli.github.io/microsampler-editor-librarian/getting-started#download) for macOS (plus the Library app as a Linux AppImage), or as a small ZIP whose only requirement is Python 3.
+The **microSAMPLER Editor / Librarian** lets you edit and manage your Korg microSAMPLER from a modern computer. It replaces Korg's original application, which is 32-bit, while macOS 10.15 and later run only 64-bit apps. It talks to the hardware over USB and gives you a full graphical editor in your browser: the interface is plain web files served by a small local helper (the "bridge"), so it runs as written. Get it as a [signed desktop app](https://benjamindehli.github.io/microsampler-editor-librarian/getting-started#download) for macOS (plus the Library app as a Linux AppImage), or as a small ZIP whose only requirement is Python 3.
 
 What you can do:
 
 - **Samples**: download/upload WAVs, edit every parameter, trim on the waveform, audition on the device, and manage all 36 slots.
 - **Effect**: edit all 22 effect types with their complete parameter sets, with hardware-knob tracking and presets.
 - **Patterns**: receive, play and record patterns on the device, edit them in a built-in piano roll, and import/export them as MIDI files.
-- **Librarian**: back up and restore entire banks (including the device's persistent user banks), and, with no hardware connected, browse and export samples and patterns from backups, including Korg's `.msmpl_bank` files.
+- **Librarian**: back up and restore entire banks (including the device's persistent user banks), and, with the hardware disconnected, browse and export samples and patterns from backups, including Korg's `.msmpl_bank` files.
 - **Play it**: an on-screen and computer-keyboard piano, live MIDI-controller input (velocity, pitch bend, sustain, channel routing), MIDI Learn for the sample controls, and Loop Hold to keep loops playing.
 
 > **UNOFFICIAL PROJECT**

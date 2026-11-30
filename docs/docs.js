@@ -1,4 +1,4 @@
-// Shared docs behaviour (no dependencies). The active nav link is set per page
+// Shared docs behaviour (dependency-free). The active nav link is set per page
 // server-side (class="active"); this only handles the bits that need JS.
 
 // mobile menu toggle (aria-expanded mirrors the open state for AT)
@@ -21,9 +21,9 @@ if (menuBtn && nav) {
     );
 }
 
-// Reduced motion: the demo shows its poster with a play button instead of
-// starting by itself, and scrolling jumps instead of gliding. Visitors without
-// the setting see no change.
+// Reduced motion: the demo shows its poster with a play button and waits for a
+// click, and scrolling jumps. For other visitors the demo starts by itself and
+// scrolling glides.
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const demo = document.querySelector("video.demo");
 if (demo) {
@@ -52,7 +52,7 @@ if (toTop) {
 }
 
 // clickable permalinks on section headings (h2 with an id). aria-hidden so the
-// "#" doesn't get read into every heading's accessible name; the heading ids
+// "#" stays out of every heading's accessible name; the heading ids
 // remain linkable through the URL/TOC for AT users.
 document.querySelectorAll(".content h2[id]").forEach((h) => {
     const a = document.createElement("a");

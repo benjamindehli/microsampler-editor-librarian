@@ -8,7 +8,7 @@ Download the app for your platform (or use the classic launchers), then the firs
 
 ## Download the apps
 
-Signed, notarized apps for macOS, and the Library app for Linux. You don't need Terminal or Python.
+Signed, notarized apps for macOS, and the Library app for Linux. They bundle their own Python and open like any other app.
 
 ### macOS (13 Ventura or newer)
 
@@ -17,7 +17,7 @@ Signed, notarized apps for macOS, and the Library app for Linux. You don't need 
 Open the disk image and drag both apps to the Applications shortcut:
 
 - **microSAMPLER Editor Librarian** is the full editor, as a menu-bar app. On first launch macOS asks you to approve its background service once (System Settings → Login Items). After that the editor is one click away. The service claims the microSAMPLER only while the editor is open, and releases it a few minutes after you close the tab, so the device stays available to your DAW the rest of the time.
-- **microSAMPLER Library** lets you browse, play and export the samples and patterns in bank backups (including original Korg `.msmpl_bank` files), no hardware needed.
+- **microSAMPLER Library** lets you browse, play and export the samples and patterns in bank backups (including original Korg `.msmpl_bank` files), on your computer alone.
 
 ### Linux
 
@@ -27,7 +27,7 @@ Make it executable (`chmod +x`, or "Allow launching" in your file manager) and r
 
 > **WINDOWS**
 >
-> No app yet. Use the [classic launcher](https://benjamindehli.github.io/microsampler-editor-librarian/getting-started#windows) below. It's experimental, and device mode needs a one-time driver swap.
+> Windows uses the [classic launcher](https://benjamindehli.github.io/microsampler-editor-librarian/getting-started#windows) below. It's experimental, and device mode needs a one-time driver swap.
 
 ## Requirements
 
@@ -46,10 +46,10 @@ The microSAMPLER's rear panel. The USB port is what connects to your computer.
 | --- | --- |
 | Operating system | Apps: macOS 13+ / Linux x86-64. Classic launchers: macOS (tested), Linux (should work), Windows (untested) |
 | Python 3.8+ | Classic launchers only. The apps bundle their own runtime. macOS: via the Xcode Command Line Tools (`xcode-select --install`) or [python.org](https://python.org) |
-| `pyusb` (BSD) + `libusb` (LGPL) | Bundled with the app, so there's no `pip` or Homebrew step (a system copy is used instead if you have one) |
+| `pyusb` (BSD) + `libusb` (LGPL) | Bundled with the app, so the setup skips `pip` and Homebrew (a system copy takes precedence if you have one) |
 | A modern browser | Chrome / Chromium recommended (Web MIDI needs Chrome, Edge or Firefox) |
 
-The interface is plain web files served by a small local helper (the "bridge"), so there's nothing to build.
+The interface is plain web files served by a small local helper (the "bridge"), so it runs as written.
 
 ## The classic way: ZIP + launchers
 
@@ -57,7 +57,7 @@ Everything also runs from a small ZIP with per-platform launchers, needing only 
 
 [Download the latest release →](https://github.com/benjamindehli/microsampler-editor-librarian/releases)
 
-Unzip it, then open a terminal in the unzipped folder. Prefer git? Clone instead:
+Unzip it, then open a terminal in the unzipped folder. Prefer git? Clone the repository:
 
 ```
 git clone https://github.com/benjamindehli/microsampler-editor-librarian.git
@@ -68,7 +68,7 @@ In a git clone the scripts are under `src/`, e.g. `src/native-tools/bridge.py`.
 
 ## Launcher: macOS
 
-Nothing to install. pyusb and libusb are bundled. Just use the launcher:
+pyusb and libusb are bundled, so the launcher is all you need:
 
 1. Connect the microSAMPLER to your Mac with the USB cable and power it on.
 2. Open the `macOS/` folder and double-click `microSAMPLER Editor Librarian.command`.
@@ -80,9 +80,9 @@ Nothing to install. pyusb and libusb are bundled. Just use the launcher:
 > The launcher is unsigned (it's a free, open-source project), so the first time you open it macOS blocks it with *"cannot be opened because it is from an unidentified developer"*. Approve it once:
 >
 > - **Right-click** (or Control-click) the launcher → **Open**, then **Open** again in the dialog.
-> - On newer macOS, if there's no *Open* option: double-click it once (it gets blocked), then go to **System Settings → Privacy & Security**, find the message about the blocked launcher, and click **Open Anyway**.
+> - On newer macOS, which drops the *Open* option: double-click it once (it gets blocked), then go to **System Settings → Privacy & Security**, find the message about the blocked launcher, and click **Open Anyway**.
 >
-> Comfortable with Terminal? Clear the download quarantine on the whole unzipped folder instead, then double-click as normal. You only need to do this once:
+> Comfortable with Terminal? You can also clear the download quarantine on the whole unzipped folder, then double-click as normal. You only need to do this once:
 >
 > ```
 > xattr -dr com.apple.quarantine microsampler-editor-librarian
@@ -101,9 +101,9 @@ pyusb and libusb are bundled (x86-64 and ARM64). Just use the launcher:
 
 > **UNTESTED, EXTRA SETUP REQUIRED**
 >
-> Windows hasn't been verified, and libusb can't open the device until its USB driver is switched to **WinUSB** using [Zadig](https://zadig.akeo.ie/).
+> Windows is untested, and libusb opens the device only after its USB driver is switched to **WinUSB** using [Zadig](https://zadig.akeo.ie/).
 
-1. Install [Python 3](https://python.org/) (tick "Add to PATH"). pyusb and a 64-bit `libusb` DLL are bundled, so there's nothing else to install.
+1. Install [Python 3](https://python.org/) (tick "Add to PATH"). pyusb and a 64-bit `libusb` DLL are bundled, so Python is the only install.
 2. With the microSAMPLER connected, run **Zadig** and replace its driver with **WinUSB** (or libusbK).
 3. Open the `Windows/` folder and double-click `microSAMPLER Editor Librarian.bat`.
 
@@ -119,7 +119,7 @@ sudo python3 native-tools/bridge.py
 >
 > The operating system's MIDI driver owns the device's USB interface. The bridge needs elevated rights to take it over while it runs. It hands control back when it exits.
 
-To explore the interface with **no device connected**, run the bridge in mock mode (no password needed):
+To explore the interface with **the device disconnected**, run the bridge in mock mode (as your normal user):
 
 ```
 python3 native-tools/bridge.py --mock
@@ -140,8 +140,8 @@ The bridge runs locally and the editor talks to the device over USB.
 
 Two things to know before you start:
 
-- **One USB owner at a time.** The microSAMPLER moves samples and patterns over USB using non-standard transfers, so it can't share the connection with a DAW or other MIDI software. Close those (and Korg's original editor) while the bridge is running.
-- **MIDI CLK = AUTO** for pattern playback. The device's sequencer is a clock slave, so the editor streams MIDI clock to drive it. On the device, set `GLOBAL → MIDI CLK = AUTO` (or EXT MIDI). Otherwise the transport buttons do nothing.
+- **One USB owner at a time.** The microSAMPLER moves samples and patterns over USB using its own transfer mode, so the bridge needs the connection to itself. Close a DAW or other MIDI software (and Korg's original editor) while the bridge is running.
+- **MIDI CLK = AUTO** for pattern playback. The device's sequencer is a clock slave, so the editor streams MIDI clock to drive it. On the device, set `GLOBAL → MIDI CLK = AUTO` (or EXT MIDI). The transport buttons work only with one of these settings.
 
 ![The device GLOBAL page showing MIDI CLK set to AUTO](https://benjamindehli.github.io/microsampler-editor-librarian/assets/hardware/midi-clk_792.jpg)
 

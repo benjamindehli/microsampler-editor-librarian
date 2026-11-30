@@ -12,7 +12,7 @@ Everything on the microSAMPLER lives in a **bank**. A bank is a complete kit: it
 
 - **The current bank lives in RAM.** When you sample, upload or tweak a parameter, you're changing this working copy. Switching banks or powering off discards it unless you save (see below).
 - **User banks** are persistent storage on the device. Saving the current bank into a user bank keeps it across power cycles.
-- **ROM banks** are factory content (samples and patterns) you can load as a starting point. You can't overwrite them, but you can load one, edit it, and save the result to a user bank.
+- **ROM banks** are factory content (samples and patterns) you can load as a starting point. They are read-only, so you load one, edit it, and save the result to a user bank.
 
 Each bank draws on two separate memory pools: a large one for sample audio and a small one for pattern sequences. The editor's **memory meters** show how full each pool is for the current bank, which is useful before sampling something long or recording busy patterns.
 
@@ -20,9 +20,9 @@ Each bank draws on two separate memory pools: a large one for sample audio and a
 
 > **EDITS ARE TEMPORARY UNTIL YOU SAVE**
 >
-> The editor writes to the device's **current bank, which is RAM**. Those changes are lost on power-off or a bank switch. To keep them: do a **WRITE** on the device to a user bank, or restore a backup into a user bank from the editor's [Utility](https://benjamindehli.github.io/microsampler-editor-librarian/guide#utility) view. Always **back up a bank** before bulk operations, and never disconnect mid-transfer.
+> The editor writes to the device's **current bank, which is RAM**. Those changes are lost on power-off or a bank switch. To keep them: do a **WRITE** on the device to a user bank, or restore a backup into a user bank from the editor's [Utility](https://benjamindehli.github.io/microsampler-editor-librarian/guide#utility) view. Always **back up a bank** before bulk operations, and keep the device connected until a transfer finishes.
 
-Because the current bank is a working copy, nothing the editor does is permanent until you save it. A pattern preview, for example, overwrites that pattern in RAM but not in your user banks. It's also why bank backups matter: a backup captures the whole RAM bank to a file you can restore later.
+Because the current bank is a working copy, everything the editor does stays temporary until you save it. A pattern preview, for example, overwrites that pattern in RAM only, and your user banks keep their copy. It's also why bank backups matter: a backup captures the whole RAM bank to a file you can restore later.
 
 ## Samples & the two play modes
 
@@ -88,20 +88,20 @@ You can record patterns on the device, edit them in the editor's built-in piano 
 
 > **THE SEQUENCER IS A CLOCK SLAVE**
 >
-> The device's sequencer doesn't run on its own clock when driven externally. It advances on incoming MIDI clock. That's why the editor streams clock at the bank tempo to play a pattern, and why the device needs `GLOBAL → MIDI CLK = AUTO`. See [device setup](https://benjamindehli.github.io/microsampler-editor-librarian/getting-started#device-setup).
+> When driven externally, the device's sequencer advances on incoming MIDI clock. That's why the editor streams clock at the bank tempo to play a pattern, and why the device needs `GLOBAL → MIDI CLK = AUTO`. See [device setup](https://benjamindehli.github.io/microsampler-editor-librarian/getting-started#device-setup).
 
 ## MIDI & the USB link
 
 The microSAMPLER speaks MIDI over its USB connection. The editor uses that for the small, live things (playing notes, nudging parameters, transport), while large transfers (samples, whole banks, patterns) use a higher-throughput mode on the same USB pipe. A few consequences worth knowing:
 
-- **One owner at a time.** Because those transfers aren't ordinary MIDI, the device can't be shared with a DAW or other MIDI software while the editor's bridge is running, so close them first.
+- **One owner at a time.** Because those transfers use the higher-throughput mode, the editor's bridge needs the device to itself while it runs, so close a DAW or other MIDI software first.
 - **Notes & velocity** play samples, and in keyboard mode they play the selected sample pitched. **Pitch bend** bends the keyboard-mode voice, and the **sustain pedal** holds notes. The editor forwards all of these from a connected MIDI controller via your browser's Web MIDI.
 - **Continuous controllers and NRPNs** drive things like volume, pan, pattern selection, and triggering record or sampling. That's how the editor's remote record/sampling buttons work.
 - **MIDI clock** advances the sequencer (above).
 
 The editor can also map your controller's knobs to sample parameters (MIDI Learn). That mapping happens in the browser, and the values reach the device as ordinary parameter edits.
 
-The editor never talks to the microSAMPLER through your computer's MIDI system (it only reads your MIDI controller, via Web MIDI). A small local **bridge** owns the USB connection and the browser talks to it over HTTP, which is why the bridge needs elevated rights while it holds the device (the macOS app's background service handles that after a one-time approval, and the classic launchers ask for `sudo`).
+The editor reaches the microSAMPLER through a small local **bridge**, and uses your computer's MIDI system only to read your MIDI controller, via Web MIDI. The bridge owns the USB connection and the browser talks to it over HTTP, which is why the bridge needs elevated rights while it holds the device (the macOS app's background service handles that after a one-time approval, and the classic launchers ask for `sudo`).
 
 ## Audio format
 

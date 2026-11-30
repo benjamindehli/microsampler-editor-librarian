@@ -126,7 +126,7 @@
                 <li>
                     <strong>Waveform</strong>. Scroll to zoom, drag to pan. Set the start/end points by dragging the <kbd>S</kbd>/<kbd>E</kbd> markers
                     or by typing exact frame values. With <strong>ZERO-SNAP</strong> on, a dragged marker snaps to the nearest zero crossing so the
-                    trim doesn't click.
+                    trim stays click-free.
                 </li>
                 <li>
                     <strong>Audition</strong>. The <strong>▶ PLAY</strong> button plays the slot on the device (with a moving playhead over the
@@ -139,9 +139,11 @@
                 <li>
                     <strong>On-screen keyboard</strong>. A piano below the editor mirrors all 36 pads. Click a key to play it on the device. The
                     <strong>SAMPLE / KEYBOARD</strong> toggle switches how the keys play: <strong>SAMPLE</strong> triggers a different sample per key
-                    (keys with no sample are dimmed), and <strong>KEYBOARD</strong> plays the currently selected sample across the keyboard, pitched.
-                    Tick <strong>TYPE TO PLAY</strong> to play from your computer keyboard too (the piano shows which key is which), with
-                    <kbd>Z</kbd>/<kbd>X</kbd> or the <kbd>◀ ▶</kbd> buttons to shift octave.
+                    (empty keys are dimmed), and <strong>KEYBOARD</strong> plays the currently selected sample across the keyboard, pitched. Tick
+                    <strong>TYPE TO PLAY</strong> to play from your computer keyboard too (the piano shows which key is which), with <kbd>Z</kbd>/<kbd
+                        >X</kbd
+                    >
+                    or the <kbd>◀ ▶</kbd> buttons to shift octave.
                 </li>
                 <li>
                     <strong>MIDI IN</strong>. Tick it to play the device from a connected MIDI controller, with velocity, pitch bend and sustain
@@ -150,7 +152,7 @@
                 <li>
                     <strong>MIDI channel routing</strong>. With <strong>SMP CH</strong> / <strong>KBD CH</strong> next to MIDI IN, notes on the SMP
                     channel always trigger pads and notes on the KBD channel always play the selected sample pitched, so a split controller can do
-                    both at once. Other channels, and the default (no channel), follow the SAMPLE / KEYBOARD toggle.
+                    both at once. Other channels, and the default (unset), follow the SAMPLE / KEYBOARD toggle.
                 </li>
                 <li>
                     <strong>MIDI Learn</strong>. Click <strong>LEARN</strong> (next to MIDI IN) or right-click a sample control. The control shows a
@@ -316,7 +318,7 @@
                 </li>
                 <li>
                     <strong>Cherry-pick restore</strong>. From a backup's <strong>SAMPLES…</strong> button, copy a single sample into any pad of the
-                    current bank, without restoring the whole bank.
+                    current bank, leaving the rest of the bank as it is.
                 </li>
                 <li>
                     <strong>Remote sampling</strong>. Choose the input source (AUDIO&nbsp;IN / RE-SAMPLE) and press <strong>SAMPLE</strong> to drive
@@ -324,7 +326,7 @@
                 </li>
             </ul>
 
-            <h2 id="library">Library mode (no hardware)</h2>
+            <h2 id="library">Library mode (hardware-free)</h2>
             <figure>
                 <picture>
                     <source type="image/webp" srcset="assets/screenshots/library.webp" />
@@ -342,17 +344,17 @@
                 </figcaption>
             </figure>
             <p>
-                You don't need a microSAMPLER to browse and extract the contents of bank backups. This is useful for recovering audio and patterns
+                Browsing and extracting the contents of bank backups works on your computer alone. This is useful for recovering audio and patterns
                 from old backups saved by Korg's original editor. The easiest way in is the <strong>microSAMPLER Library app</strong> (<a
                     href="getting-started#download"
                     >download</a
-                >). It needs no special permissions since library mode never touches USB. Using the classic ZIP instead, double-click the
+                >). Library mode stays off USB, so it runs with normal user rights. With the classic ZIP, double-click the
                 <code>microSAMPLER&nbsp;Library</code> launcher in your platform's folder, or start the bridge in library mode by hand:
             </p>
             <pre><code>python3 native-tools/bridge.py --library</code></pre>
             <p>
-                It serves on <a href="http://localhost:8766">http://localhost:8766</a>, a separate port from the device bridge's 8765, so the two
-                never clash.
+                It serves on <a href="http://localhost:8766">http://localhost:8766</a>, a separate port from the device bridge's 8765, so the two run
+                side by side.
             </p>
             <ul>
                 <li>
@@ -372,7 +374,7 @@
             <p>
                 Prefer the command line?
                 <code>python3 native-tools/msmpl_bank.py extract "bank.msmpl_bank"</code> writes all the samples to WAVs (and any patterns to
-                <code>.bin</code> blobs) without opening the app.
+                <code>.bin</code> blobs).
             </p>
 
             <h2 id="rail">Top bar &amp; shortcuts</h2>

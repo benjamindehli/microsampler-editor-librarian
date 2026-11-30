@@ -40,7 +40,7 @@
                         "name": "Why does it need administrator rights (sudo)?",
                         "acceptedAnswer": {
                             "@type": "Answer",
-                            "text": "Your operating system's MIDI driver normally owns the device's USB interface, so taking it over needs elevated rights. The macOS Editor app handles this with a background service you approve once (no typed password). The classic launchers ask for sudo each start. The Library app and library mode never touch USB, so they need no elevation at all."
+                            "text": "Your operating system's MIDI driver normally owns the device's USB interface, so taking it over needs elevated rights. The macOS Editor app handles this with a background service you approve once in System Settings. The classic launchers ask for sudo each start. The Library app and library mode stay off USB, so they run with normal user rights."
                         }
                     },
                     {
@@ -64,7 +64,7 @@
                         "name": "Why don't I hear anything from my computer?",
                         "acceptedAnswer": {
                             "@type": "Answer",
-                            "text": "The editor plays everything on the microSAMPLER itself: pads, audition, the on-screen keyboard and patterns. Listen to the device's own outputs (headphones or line out), not your computer's speakers. If the device is silent too, check its volume knob and the editor's master volume. The Library app works without the device, so it plays samples through your computer."
+                            "text": "The editor plays everything on the microSAMPLER itself: pads, audition, the on-screen keyboard and patterns. Listen to the device's own outputs (headphones or line out). If the device is silent too, check its volume knob and the editor's master volume. The Library app runs on your computer alone, so it plays samples through your computer."
                         }
                     },
                     {
@@ -72,7 +72,7 @@
                         "name": "Can I use it without a microSAMPLER?",
                         "acceptedAnswer": {
                             "@type": "Answer",
-                            "text": "Yes. Library mode opens bank backups (Korg .msmpl_bank files or this app's ZIPs) and extracts their samples as WAVs and patterns as MIDI, with no hardware. There is also a --mock mode for exploring the interface."
+                            "text": "Yes. Library mode opens bank backups (Korg .msmpl_bank files or this app's ZIPs) and extracts their samples as WAVs and patterns as MIDI, on your computer alone. There is also a --mock mode for exploring the interface."
                         }
                     },
                     {
@@ -141,8 +141,8 @@
                 <p>
                     Edits and uploads go to the device's <strong>current bank, which is RAM</strong>. They're lost on power-off or bank-switch. To
                     keep them, do a <strong>WRITE</strong> on the device, or restore to a user bank from the editor.
-                    <strong>Back up your bank</strong> (Utility → BACKUP) before bulk operations, and never disconnect mid-transfer. More in
-                    <a href="concepts#persistence">RAM vs saved</a>.
+                    <strong>Back up your bank</strong> (Utility → BACKUP) before bulk operations, and keep the device connected until a transfer
+                    finishes. More in <a href="concepts#persistence">RAM vs saved</a>.
                 </p>
             </div>
             <ul>
@@ -151,7 +151,7 @@
                     program can hold the device.
                 </li>
                 <li><strong>Pattern playback</strong> needs <code>GLOBAL → MIDI CLK = AUTO</code> on the device.</li>
-                <li><strong>Remote sampling &amp; record</strong> give no feedback in the editor, so watch the device screen.</li>
+                <li><strong>Remote sampling &amp; record</strong> show their progress on the device screen only, so watch it there.</li>
                 <li>
                     <strong>Panel edits</strong> only transmit while the device is on its sample-edit page. Press <strong>RECEIVE</strong>, or return
                     to the window with <strong>AUTO-SYNC</strong> on (the default), to re-sync after working on the hardware.
@@ -167,22 +167,22 @@
                 <tr>
                     <td>"microSAMPLER not responding" / "no inquiry reply"</td>
                     <td>
-                        Usually a brief hiccup while claiming the USB connection, not a real fault. Click <strong>Retry</strong> in the panel first
-                        (the bridge also retries, including a USB reset, on its own). Only power-cycle the device if it keeps failing.
+                        Usually a brief hiccup while claiming the USB connection, and harmless. Click <strong>Retry</strong> in the panel first (the
+                        bridge also retries, including a USB reset, on its own). Only power-cycle the device if it keeps failing.
                     </td>
                 </tr>
                 <tr>
                     <td>"microSAMPLER disconnected" / "[Errno 19] No such device"</td>
                     <td>
                         The USB connection dropped: the microSAMPLER was switched off, the cable was unplugged, or the computer slept. Make sure the
-                        device is on and connected, then click <strong>Retry</strong>. If Retry doesn't help, restart the editor (macOS app: menu bar
-                        ♪ → <strong>Release Device</strong>, then reload the page).
+                        device is on and connected, then click <strong>Retry</strong>. If it keeps failing, restart the editor (macOS app: menu bar ♪
+                        → <strong>Release Device</strong>, then reload the page).
                     </td>
                 </tr>
                 <tr>
                     <td>"BRIDGE OFFLINE"</td>
                     <td>
-                        The local bridge isn't running. Open the app (menu bar ♪ → Open Editor), or start the classic launcher (or
+                        The local bridge is stopped. Open the app (menu bar ♪ → Open Editor), or start the classic launcher (or
                         <code>sudo python3 native-tools/bridge.py</code>). The page reconnects by itself.
                     </td>
                 </tr>
@@ -197,8 +197,8 @@
                     <td>macOS won't open the launcher ("unidentified developer")</td>
                     <td>
                         Only the classic ZIP's launcher scripts are unsigned (the <a href="getting-started#download"> desktop apps</a> are signed and
-                        notarized, with no approval dance). Approve the launcher once: right-click (Control-click) → <strong>Open</strong> →
-                        <strong>Open</strong>. On newer macOS without that option, double-click once, then
+                        notarized, so they open straight away). Approve the launcher once: right-click (Control-click) → <strong>Open</strong> →
+                        <strong>Open</strong>. On newer macOS, which drops that option, double-click once, then
                         <strong>System Settings → Privacy &amp; Security → Open Anyway</strong>. See
                         <a href="getting-started#macos">Getting started</a> for the Terminal alternative.
                     </td>
@@ -225,7 +225,8 @@
                     <td>A connected MIDI keyboard doesn't play</td>
                     <td>
                         Tick <strong>MIDI IN</strong> on the Samples view and approve the browser's Web MIDI prompt. Web MIDI needs Chrome, Edge or
-                        Firefox (not Safari). If notes arrive but trigger the wrong thing, check the <strong>SMP CH</strong> / <strong>KBD CH</strong>
+                        Firefox, and Safari lacks it. If notes arrive but trigger the wrong thing, check the <strong>SMP CH</strong> /
+                        <strong>KBD CH</strong>
                         fields next to MIDI IN.
                     </td>
                 </tr>
@@ -254,8 +255,7 @@
                     <td>Uploaded sample sounds wrong</td>
                     <td>
                         The device plays 16-bit audio at 48, 24, 12 or 6&nbsp;kHz, and the upload resamples to the nearest of those, so a low-rate
-                        source stays lo-fi. Heavy <strong>GAIN</strong> can clip, so upload again with less gain, or with <strong>NORMALIZE</strong>
-                        instead.
+                        source stays lo-fi. Heavy <strong>GAIN</strong> can clip, so upload again with less gain, or with <strong>NORMALIZE</strong>.
                     </td>
                 </tr>
                 <tr>
@@ -292,8 +292,8 @@
             <h3>Why does it need administrator rights (sudo)?</h3>
             <p>
                 Your operating system's MIDI driver normally owns the device's USB interface, so taking it over needs elevated rights. The macOS
-                Editor app handles this with a background service you approve once (no typed password). The classic launchers ask for
-                <code>sudo</code> each start. The Library app and library mode never touch USB, so they need no elevation at all.
+                Editor app handles this with a background service you approve once in System Settings. The classic launchers ask for
+                <code>sudo</code> each start. The Library app and library mode stay off USB, so they run with normal user rights.
             </p>
 
             <h3>Do my edits save automatically?</h3>
@@ -305,7 +305,8 @@
             <h3>Can I use it without a microSAMPLER?</h3>
             <p>
                 Yes. <a href="guide#library">Library mode</a> opens bank backups (Korg <code>.msmpl_bank</code> files or this app's ZIPs) and extracts
-                their samples as WAVs and patterns as MIDI, with no hardware. There's also a <code>--mock</code> mode for exploring the interface.
+                their samples as WAVs and patterns as MIDI, on your computer alone. There's also a <code>--mock</code> mode for exploring the
+                interface.
             </p>
 
             <h3 id="korg-banks">Can I use the banks I saved with Korg's original editor?</h3>
@@ -318,16 +319,16 @@
             <h3 id="no-sound">Why don't I hear anything from my computer?</h3>
             <p>
                 The editor plays everything on the microSAMPLER itself: pads, audition, the on-screen keyboard and patterns. Listen to the device's
-                own outputs (headphones or line out), not your computer's speakers. That way you hear exactly what the hardware sounds like, envelope
-                and effects included. If the device is silent too, check its volume knob and the editor's master volume. The Library app is the
-                exception: it works without the device, so it plays samples through your computer.
+                own outputs (headphones or line out). That way you hear exactly what the hardware sounds like, envelope and effects included. If the
+                device is silent too, check its volume knob and the editor's master volume. The Library app is the exception: it runs on your computer
+                alone, so it plays samples through your computer.
             </p>
 
             <h3>Can I run it alongside my DAW?</h3>
             <p>
-                Not at the same time. The device can only have one USB owner, and its sample/pattern transfers aren't ordinary MIDI. Close the DAW
-                (and any other MIDI software) while the bridge is running, and close the bridge before using the microSAMPLER as a USB-MIDI device in
-                your DAW. The macOS Editor app lets go of the device a few minutes after you close the editor tab, or right away via menu bar ♪ →
+                One at a time. The device has a single USB owner, and its sample/pattern transfers use their own transfer mode outside MIDI. Close the
+                DAW (and any other MIDI software) while the bridge is running, and close the bridge before using the microSAMPLER as a USB-MIDI device
+                in your DAW. The macOS Editor app lets go of the device a few minutes after you close the editor tab, or right away via menu bar ♪ →
                 <strong>Release Device</strong>.
             </p>
 
@@ -339,18 +340,19 @@
 
             <h3>Will it work on Windows?</h3>
             <p>
-                It's experimental and untested there. libusb can't open the device until its USB driver is switched to WinUSB with
+                It's experimental and untested there. libusb opens the device only after its USB driver is switched to WinUSB with
                 <a href="https://zadig.akeo.ie/">Zadig</a>. See <a href="getting-started#windows">Getting started</a>.
             </p>
 
             <h3>Is my data safe?</h3>
             <p>
                 The software is provided "as is", without warranty. It writes to the device's memory, so back up your banks before bulk operations and
-                never disconnect mid-transfer. The author accepts no responsibility for any damage to your device or loss of data.
+                keep the device connected until a transfer finishes. The author accepts no responsibility for any damage to your device or loss of
+                data.
             </p>
 
             <p>
-                Didn't find it? Open an issue or check the changelog on
+                Still looking? Open an issue or check the changelog on
                 <a href="https://github.com/benjamindehli/microsampler-editor-librarian">GitHub</a>.
             </p>
 

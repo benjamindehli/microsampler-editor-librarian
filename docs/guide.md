@@ -13,12 +13,12 @@ A tour of every view. New to the hardware? Read [how the microSAMPLER works](htt
 The SAMPLES view: pad grid, waveform, the full set of sample parameters, and an on-screen keyboard.
 
 - **36-slot pad grid**. Click a pad to edit it, and filter by name with the search box.
-- **Waveform**. Scroll to zoom, drag to pan. Set the start/end points by dragging the `S`/`E` markers or by typing exact frame values. With **ZERO-SNAP** on, a dragged marker snaps to the nearest zero crossing so the trim doesn't click.
+- **Waveform**. Scroll to zoom, drag to pan. Set the start/end points by dragging the `S`/`E` markers or by typing exact frame values. With **ZERO-SNAP** on, a dragged marker snaps to the nearest zero crossing so the trim stays click-free.
 - **Audition**. The **▶ PLAY** button plays the slot on the device (with a moving playhead over the waveform).
 - **Original BPM**. Click the **BPM** chip to edit the sample's original tempo (used for BPM-sync stretching) in a dialog. Applying re-uploads the sample to the device, keeping its audio and all other settings.
-- **On-screen keyboard**. A piano below the editor mirrors all 36 pads. Click a key to play it on the device. The **SAMPLE / KEYBOARD** toggle switches how the keys play: **SAMPLE** triggers a different sample per key (keys with no sample are dimmed), and **KEYBOARD** plays the currently selected sample across the keyboard, pitched. Tick **TYPE TO PLAY** to play from your computer keyboard too (the piano shows which key is which), with `Z`/`X` or the `◀ ▶` buttons to shift octave.
+- **On-screen keyboard**. A piano below the editor mirrors all 36 pads. Click a key to play it on the device. The **SAMPLE / KEYBOARD** toggle switches how the keys play: **SAMPLE** triggers a different sample per key (empty keys are dimmed), and **KEYBOARD** plays the currently selected sample across the keyboard, pitched. Tick **TYPE TO PLAY** to play from your computer keyboard too (the piano shows which key is which), with `Z`/`X` or the `◀ ▶` buttons to shift octave.
 - **MIDI IN**. Tick it to play the device from a connected MIDI controller, with velocity, pitch bend and sustain pedal. Notes follow the SAMPLE / KEYBOARD toggle. MIDI IN uses your browser's Web MIDI, which Chrome, Edge and Firefox support.
-- **MIDI channel routing**. With **SMP CH** / **KBD CH** next to MIDI IN, notes on the SMP channel always trigger pads and notes on the KBD channel always play the selected sample pitched, so a split controller can do both at once. Other channels, and the default (no channel), follow the SAMPLE / KEYBOARD toggle.
+- **MIDI channel routing**. With **SMP CH** / **KBD CH** next to MIDI IN, notes on the SMP channel always trigger pads and notes on the KBD channel always play the selected sample pitched, so a split controller can do both at once. Other channels, and the default (unset), follow the SAMPLE / KEYBOARD toggle.
 - **MIDI Learn**. Click **LEARN** (next to MIDI IN) or right-click a sample control. The control shows a **LEARN** badge. Move a knob or slider on your controller and the badge shows its CC number (**PB** for the pitch-bend wheel). A binding controls the pad that was selected when you learned it, even while you edit others, and each CC drives one control. While learning, right-click a control to clear its binding, and `Esc` stops learning. Binding CC#64 or the pitch-bend wheel replaces its sustain or bend function. Bindings are saved in the browser.
 - **Loop hold**. Tick **LOOP HOLD** to latch notes: a pad ▶, piano key, typed key or MIDI note keeps sounding until you trigger it again. Unticking it, switching SAMPLE / KEYBOARD, **Panic** or a bank read releases everything held.
 - **Transfer**. Download a slot as a WAV, or upload WAVs (auto-resampled to the device's 48/24/12/6 kHz). Drop several WAVs onto the pads to fill consecutive slots.
@@ -73,29 +73,29 @@ The UTILITY view: backup/restore and remote sampling.
 
 - **Bank backup & restore**. Save the current bank to your computer and restore it later, to the current (RAM) bank or to one of the device's persistent user banks. Backups can be exported/imported as ZIP files.
 - **Banks from Korg's original editor**. **IMPORT…** also takes a `.msmpl_bank` file. It joins the backup list, and **RESTORE…** writes the whole bank to the device: samples, their settings, the effect and the patterns.
-- **Cherry-pick restore**. From a backup's **SAMPLES…** button, copy a single sample into any pad of the current bank, without restoring the whole bank.
+- **Cherry-pick restore**. From a backup's **SAMPLES…** button, copy a single sample into any pad of the current bank, leaving the rest of the bank as it is.
 - **Remote sampling**. Choose the input source (AUDIO IN / RE-SAMPLE) and press **SAMPLE** to drive the device's sampling over MIDI. It mirrors the panel button (arm → sample → end), so watch the device screen.
 
-## Library mode (no hardware)
+## Library mode (hardware-free)
 
 ![The Library view: a list of imported banks on the left and the selected bank's sample pads on the right, each playable and downloadable, with the recovered patterns listed below as MIDI downloads](https://benjamindehli.github.io/microsampler-editor-librarian/assets/screenshots/library.png)
 
 Library mode: imported banks on the left, the selected bank's samples as pads you can play and download, and its recorded patterns as MIDI downloads below.
 
-You don't need a microSAMPLER to browse and extract the contents of bank backups. This is useful for recovering audio and patterns from old backups saved by Korg's original editor. The easiest way in is the **microSAMPLER Library app** ([download](https://benjamindehli.github.io/microsampler-editor-librarian/getting-started#download)). It needs no special permissions since library mode never touches USB. Using the classic ZIP instead, double-click the `microSAMPLER Library` launcher in your platform's folder, or start the bridge in library mode by hand:
+Browsing and extracting the contents of bank backups works on your computer alone. This is useful for recovering audio and patterns from old backups saved by Korg's original editor. The easiest way in is the **microSAMPLER Library app** ([download](https://benjamindehli.github.io/microsampler-editor-librarian/getting-started#download)). Library mode stays off USB, so it runs with normal user rights. With the classic ZIP, double-click the `microSAMPLER Library` launcher in your platform's folder, or start the bridge in library mode by hand:
 
 ```
 python3 native-tools/bridge.py --library
 ```
 
-It serves on [http://localhost:8766](http://localhost:8766), a separate port from the device bridge's 8765, so the two never clash.
+It serves on [http://localhost:8766](http://localhost:8766), a separate port from the device bridge's 8765, so the two run side by side.
 
 - **Open a bank file**. In the **LIBRARY** view, **OPEN BANK FILE…** imports a Korg `.msmpl_bank` backup or a `.zip` backup made by this app.
 - **Browse & play**. Each imported bank shows its 36 pads. Click a pad to play that sample in the browser.
 - **Export samples**. Download any sample as a WAV, or grab the whole bank as a ZIP of WAVs. Device-only features are hidden while in library mode.
 - **Export patterns**. Any recorded patterns appear below the pads. Download each as a MIDI file, or all of them as a `.mid` ZIP, ready to drop into your DAW.
 
-Prefer the command line? `python3 native-tools/msmpl_bank.py extract "bank.msmpl_bank"` writes all the samples to WAVs (and any patterns to `.bin` blobs) without opening the app.
+Prefer the command line? `python3 native-tools/msmpl_bank.py extract "bank.msmpl_bank"` writes all the samples to WAVs (and any patterns to `.bin` blobs).
 
 ## Top bar & shortcuts
 

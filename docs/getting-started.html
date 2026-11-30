@@ -103,7 +103,7 @@
             </nav>
 
             <h2 id="download">Download the apps</h2>
-            <p>Signed, notarized apps for macOS, and the Library app for Linux. You don't need Terminal or Python.</p>
+            <p>Signed, notarized apps for macOS, and the Library app for Linux. They bundle their own Python and open like any other app.</p>
 
             <h3>macOS (13 Ventura or newer)</h3>
             <p>
@@ -128,7 +128,7 @@
                 </li>
                 <li>
                     <strong>microSAMPLER Library</strong> lets you browse, play and export the samples and patterns in bank backups (including
-                    original Korg <code>.msmpl_bank</code> files), no hardware needed.
+                    original Korg <code>.msmpl_bank</code> files), on your computer alone.
                 </li>
             </ul>
 
@@ -151,8 +151,7 @@
             <div class="note">
                 <b class="label">WINDOWS</b>
                 <p>
-                    No app yet. Use the <a href="#windows">classic launcher</a> below. It's experimental, and device mode needs a one-time driver
-                    swap.
+                    Windows uses the <a href="#windows">classic launcher</a> below. It's experimental, and device mode needs a one-time driver swap.
                 </p>
             </div>
 
@@ -219,14 +218,14 @@
                 </tr>
                 <tr>
                     <td><code>pyusb</code> (BSD) + <code>libusb</code> (LGPL)</td>
-                    <td>Bundled with the app, so there's no <code>pip</code> or Homebrew step (a system copy is used instead if you have one)</td>
+                    <td>Bundled with the app, so the setup skips <code>pip</code> and Homebrew (a system copy takes precedence if you have one)</td>
                 </tr>
                 <tr>
                     <td>A modern browser</td>
                     <td>Chrome / Chromium recommended (Web MIDI needs Chrome, Edge or Firefox)</td>
                 </tr>
             </table>
-            <p>The interface is plain web files served by a small local helper (the "bridge"), so there's nothing to build.</p>
+            <p>The interface is plain web files served by a small local helper (the "bridge"), so it runs as written.</p>
 
             <h2 id="get">The classic way: ZIP + launchers</h2>
             <p>
@@ -234,13 +233,13 @@
                 editor on Linux.
             </p>
             <p><a class="cta" href="https://github.com/benjamindehli/microsampler-editor-librarian/releases">Download the latest release →</a></p>
-            <p>Unzip it, then open a terminal in the unzipped folder. Prefer git? Clone instead:</p>
+            <p>Unzip it, then open a terminal in the unzipped folder. Prefer git? Clone the repository:</p>
             <pre><code>git clone https://github.com/benjamindehli/microsampler-editor-librarian.git
 cd microsampler-editor-librarian</code></pre>
             <p>In a git clone the scripts are under <code>src/</code>, e.g. <code>src/native-tools/bridge.py</code>.</p>
 
             <h2 id="macos">Launcher: macOS</h2>
-            <p>Nothing to install. pyusb and libusb are bundled. Just use the launcher:</p>
+            <p>pyusb and libusb are bundled, so the launcher is all you need:</p>
             <ol class="steps">
                 <li>Connect the microSAMPLER to your Mac with the USB cable and power it on.</li>
                 <li>Open the <code>macOS/</code> folder and double-click <code>microSAMPLER Editor Librarian.command</code>.</li>
@@ -259,14 +258,14 @@ cd microsampler-editor-librarian</code></pre>
                         dialog.
                     </li>
                     <li>
-                        On newer macOS, if there's no <em>Open</em> option: double-click it once (it gets blocked), then go to
+                        On newer macOS, which drops the <em>Open</em> option: double-click it once (it gets blocked), then go to
                         <strong>System Settings → Privacy &amp; Security</strong>, find the message about the blocked launcher, and click
                         <strong>Open Anyway</strong>.
                     </li>
                 </ul>
                 <p>
-                    Comfortable with Terminal? Clear the download quarantine on the whole unzipped folder instead, then double-click as normal. You
-                    only need to do this once:
+                    Comfortable with Terminal? You can also clear the download quarantine on the whole unzipped folder, then double-click as normal.
+                    You only need to do this once:
                 </p>
                 <pre><code>xattr -dr com.apple.quarantine microsampler-editor-librarian</code></pre>
             </div>
@@ -288,14 +287,14 @@ cd microsampler-editor-librarian</code></pre>
             <div class="note warn">
                 <b class="label">UNTESTED, EXTRA SETUP REQUIRED</b>
                 <p>
-                    Windows hasn't been verified, and libusb can't open the device until its USB driver is switched to <strong>WinUSB</strong> using
+                    Windows is untested, and libusb opens the device only after its USB driver is switched to <strong>WinUSB</strong> using
                     <a href="https://zadig.akeo.ie/">Zadig</a>.
                 </p>
             </div>
             <ol class="steps">
                 <li>
                     Install <a href="https://python.org/">Python&nbsp;3</a> (tick "Add to PATH"). pyusb and a 64-bit <code>libusb</code> DLL are
-                    bundled, so there's nothing else to install.
+                    bundled, so Python is the only install.
                 </li>
                 <li>With the microSAMPLER connected, run <strong>Zadig</strong> and replace its driver with <strong>WinUSB</strong> (or libusbK).</li>
                 <li>Open the <code>Windows/</code> folder and double-click <code>microSAMPLER Editor Librarian.bat</code>.</li>
@@ -311,7 +310,7 @@ cd microsampler-editor-librarian</code></pre>
                     runs. It hands control back when it exits.
                 </p>
             </div>
-            <p>To explore the interface with <strong>no device connected</strong>, run the bridge in mock mode (no password needed):</p>
+            <p>To explore the interface with <strong>the device disconnected</strong>, run the bridge in mock mode (as your normal user):</p>
             <pre><code>python3 native-tools/bridge.py --mock</code></pre>
 
             <h2 id="first-run">First run</h2>
@@ -353,14 +352,14 @@ cd microsampler-editor-librarian</code></pre>
             <p>Two things to know before you start:</p>
             <ul>
                 <li>
-                    <strong>One USB owner at a time.</strong> The microSAMPLER moves samples and patterns over USB using non-standard transfers, so it
-                    can't share the connection with a DAW or other MIDI software. Close those (and Korg's original editor) while the bridge is
+                    <strong>One USB owner at a time.</strong> The microSAMPLER moves samples and patterns over USB using its own transfer mode, so the
+                    bridge needs the connection to itself. Close a DAW or other MIDI software (and Korg's original editor) while the bridge is
                     running.
                 </li>
                 <li>
                     <strong>MIDI CLK = AUTO</strong> for pattern playback. The device's sequencer is a clock slave, so the editor streams MIDI clock
-                    to drive it. On the device, set <code>GLOBAL → MIDI CLK = AUTO</code> (or EXT&nbsp;MIDI). Otherwise the transport buttons do
-                    nothing.
+                    to drive it. On the device, set <code>GLOBAL → MIDI CLK = AUTO</code> (or EXT&nbsp;MIDI). The transport buttons work only with one
+                    of these settings.
                 </li>
             </ul>
             <figure>
