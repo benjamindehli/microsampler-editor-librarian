@@ -6,7 +6,7 @@ labels: bug
 assignees: ""
 ---
 
-<!-- Independent, unofficial project, not affiliated with Korg. Please don't attach copyrighted samples or full bank backups. -->
+<!-- Independent, unofficial project, not affiliated with Korg. Please keep copyrighted samples and full bank backups out of the report. -->
 
 **Describe the bug**
 A clear and concise description of what goes wrong.
@@ -19,10 +19,10 @@ Which view (SAMPLES / EFFECT / PATTERNS / UTILITY) and the steps:
 3. See the problem
 
 **Expected behavior**
-What you expected to happen instead.
+What you expected to happen.
 
 **Does it also happen in mock mode?**
-Run the bridge without hardware (`python3 src/native-tools/bridge.py --mock`) and try the same thing.
+Run the bridge with the mock device (`python3 src/native-tools/bridge.py --mock`) and try the same thing.
 This tells us whether it's a UI bug or device/protocol-related.
 
 - [ ] Reproduces in `--mock`

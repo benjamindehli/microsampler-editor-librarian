@@ -34,7 +34,7 @@ Closes #
 ## Hardware testing
 
 <!-- The device protocol is reverse-engineered and largely unverifiable in CI.
-     If this touches the bridge/protocol/transfers, say what you tested on a real microSAMPLER, and what you couldn't. -->
+     If this touches the bridge/protocol/transfers, say what you tested on a real microSAMPLER, and what you left untested. -->
 
 - [ ] Tested on a real microSAMPLER
 - [ ] Not applicable (UI/docs/tooling only)

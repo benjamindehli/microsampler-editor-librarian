@@ -57,7 +57,7 @@ jobs:
               run: |
                   npm ci
                   npm test
-            # the release build (fails if app.html's stylesheets aren't merged into css/app.css)
+            # the release build (fails unless app.html's stylesheets merge into css/app.css)
             - name: release build
               run: npm run build
 
@@ -81,7 +81,7 @@ jobs:
               run: |
                   npm ci
                   npm run lint:js
-            # JSDoc type check (tsc --checkJs, no emit) of every module under
+            # JSDoc type check (tsc --checkJs --noEmit) of every module under
             # src/web-editor (see tsconfig.json)
             - name: Types (tsc --checkJs)
               run: npm run lint:types
@@ -92,8 +92,8 @@ jobs:
             - name: docs version in sync
               run: node tools/stamp-docs-version.mjs --check
             # each docs page has a generated Markdown copy beside it, for AI
-            # tools that read Markdown. Fails when a page changed without
-            # running npm run docs-markdown.
+            # tools that read Markdown. Fails when a page changed and npm run
+            # docs-markdown was skipped.
             - name: docs Markdown copies in sync
               run: python tools/make-docs-markdown.py --check
             # every link to the repo's own files and docs site resolves,
@@ -118,7 +118,7 @@ jobs:
               with:
                   path: ~/.cache/ms-playwright
                   key: ${{ runner.os }}-playwright-${{ steps.pw.outputs.version }}
-            # no --with-deps: the runner image already has Chromium's system libraries,
+            # --with-deps stays off: the runner image already has Chromium's system libraries,
             # and apt only added optional fonts (and failed when the Ubuntu mirrors were down)
             - name: Install Chromium
               run: python -m playwright install chromium # no-op download on cache hit

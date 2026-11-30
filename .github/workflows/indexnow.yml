@@ -1,12 +1,11 @@
 name: IndexNow
 
 # Tells the search engines that take IndexNow which docs pages changed, so
-# they fetch them again now rather than whenever their crawler next comes
-# round. tools/indexnow.py explains how a page counts as changed and where the
-# key lives.
+# they fetch them again now. tools/indexnow.py explains how a page counts as
+# changed and where the key lives.
 #
-# The Pages workflow calls this once it has published the site, so nothing is
-# announced before it is live. It can also be run by hand from the Actions tab.
+# The Pages workflow calls this once it has published the site, so every page
+# it announces is already live. It can also be run by hand from the Actions tab.
 # The same workflow the SidStation ASID repository runs.
 on:
     workflow_call:

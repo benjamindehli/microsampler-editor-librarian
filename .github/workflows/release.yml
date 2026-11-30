@@ -21,7 +21,7 @@ jobs:
                   cache: npm
             - run: npm ci
 
-            # the tag goes in via env, not inline: tag names can contain shell metacharacters
+            # the tag goes in via env, since tag names can contain shell metacharacters
             - name: Check tag matches package.json and the version is stamped
               env:
                   TAG: ${{ github.event.release.tag_name }}

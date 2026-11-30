@@ -1,7 +1,8 @@
 name: Package apps
 
 # Build the double-clickable apps - "microSAMPLER Editor Librarian" (macOS:
-# menu-bar shell + SMAppService root daemon, no sudo/terminal) and
+# menu-bar shell + SMAppService root daemon, approved once in Login Items in
+# place of sudo in a terminal) and
 # "microSAMPLER Library" (hardware-free librarian, Linux + macOS).
 # Runs on demand (artifacts only) AND when a GitHub release is published -
 # then the DMGs + Linux builds are attached to the release, next to the
@@ -16,7 +17,7 @@ name: Package apps
 #   APPLE_ID              Apple-ID email for notarytool
 #   APPLE_TEAM_ID         10-char team id
 #   APPLE_APP_PASSWORD    app-specific password (appleid.apple.com)
-# Without them the jobs still build + smoke-test unsigned artifacts.
+# When they are absent, the jobs still build + smoke-test unsigned artifacts.
 on:
     workflow_dispatch:
     release:
@@ -31,7 +32,7 @@ jobs:
         runs-on: ubuntu-22.04 # oldest LTS runner = widest glibc compatibility
         steps:
             - uses: actions/checkout@v7
-            # the tag goes in via env, not inline: tag names can contain shell metacharacters
+            # the tag goes in via env, since tag names can contain shell metacharacters
             - name: Check tag matches package.json and the version is stamped
               if: github.event_name == 'release'
               env:
@@ -87,7 +88,7 @@ jobs:
             APP_ED: dist/bundle/microSAMPLER Editor Librarian.app
         steps:
             - uses: actions/checkout@v7
-            # the tag goes in via env, not inline: tag names can contain shell metacharacters
+            # the tag goes in via env, since tag names can contain shell metacharacters
             - name: Check tag matches package.json and the version is stamped
               if: github.event_name == 'release'
               env:
@@ -193,8 +194,8 @@ jobs:
                   tools/bundle/notarize.sh build/notarize.zip
                   tools/bundle/staple.sh "$APP_LIB" "$APP_ED"
 
-            # DMG, not zips: an app dragged from a mounted DMG is never
-            # App-Translocated; a quarantined zip extract is, and that blocks
+            # DMG: an app dragged from a mounted DMG skips App Translocation.
+            # A quarantined zip extract gets translocated, and that blocks
             # SMAppService until the app is manually de-quarantined
             - name: Build DMG (both apps + Applications shortcut)
               run: |
@@ -233,9 +234,10 @@ jobs:
                     "dist/bundle/microSAMPLER-macos-${{ matrix.arch }}.dmg" --clobber
 
     # The site, once the apps are attached. The Pages workflow also waits for
-    # the source ZIP release.yml attaches, since that runs beside this one. A
-    # push from a workflow starts no other workflow, and release.yml and this
-    # one cannot wait on each other, so the call is made here.
+    # the source ZIP release.yml attaches, since that runs beside this one.
+    # GitHub starts other workflows only for pushes made outside a workflow,
+    # and release.yml and this one run in parallel with each unable to wait
+    # for the other, so the call is made here.
     site:
         name: Publish the site
         needs: [linux, macos]
