@@ -7,7 +7,7 @@ I originally made it because Korg's old 32-bit editor stopped working on newer v
 
 The hardware protocol was reverse-engineered from the original binary and verified against a real device.
 
-It should be able to do everything I used the original editor for, and it also adds a few features that weren't available there.
+It should be able to do everything I used the original editor for, and it also adds a few new features.
 
 ![A Korg microSAMPLER in front of a laptop running the microSAMPLER Editor / Librarian](docs/assets/hardware/setup_792.jpg)
 
@@ -19,7 +19,7 @@ Also listed on [KVR Audio](https://www.kvraudio.com/product/microsampler-editor-
 
 ### macOS (13+)
 
-Signed and notarized apps you can install and run without using Terminal.
+Signed and notarized apps you install and open like any other Mac app.
 Contains the full editor as a menu-bar app plus the hardware-free **Library** app.
 
 - [Apple Silicon](https://github.com/benjamindehli/microsampler-editor-librarian/releases/latest/download/microSAMPLER-macos-arm64.dmg)
@@ -52,7 +52,7 @@ The [latest release](https://github.com/benjamindehli/microsampler-editor-librar
   - Upload processing includes normalize, gain, silence trimming, fades, and mono/stereo conversion (done in-browser before transfer)
   - Filter pads by name
   - Live editing of all sample parameters
-  - Draggable START/END markers on the waveform (or type exact frame values), with optional zero-crossing snap so trims don't click
+  - Draggable START/END markers on the waveform (or type exact frame values), with optional zero-crossing snap so trims stay click-free
   - Editable original BPM (the sample tempo used for BPM-sync). Applying it re-uploads the sample, keeping its audio and other settings
   - The waveform view supports scroll-wheel zoom and click-drag panning, which makes it easier to line up trims on short drum hits or transients
     - Stereo samples show as two half-height lanes (left above right) so each channel reads on its own
@@ -79,14 +79,14 @@ The [latest release](https://github.com/benjamindehli/microsampler-editor-librar
   - Full bank backup/restore (RAM or persistent user banks)
   - Cherry-pick restore: copy a single sample out of a backup into any pad of the current bank
   - Restore banks saved by Korg's original editor (`.msmpl_bank`) to the device, with all their settings and patterns
-  - Remote sampling trigger (input select + [SAMPLING] over MIDI, with no device-state readback, so watch the device screen)
+  - Remote sampling trigger (input select + [SAMPLING] over MIDI. The app sends these one way, so watch the device screen)
 - **Panel edits sync back**: knob moves on the device show up in the app while the device is on its sample-edit page. Other hardware changes are picked up by the next bank read (RECEIVE, or **AUTO-SYNC** when you return to the window)
 - **AUTO-SYNC** (on by default): re-reads the bank when you come back to the window. A bank read stops a playing pattern and releases held notes, so untick it to keep loops running while you work in another app
 - **Master volume** slider for the device output, and a **panic** button (all sound off / stop) for stuck notes
 - **12 accent themes** picked from a swatch dropdown. The whole interface (buttons, LCD, waveform, keys) recolours to match
 - Remembers your last-open view across reloads
 - Tells you when a newer release is available (checks GitHub, dismissible)
-- **Library mode** (no hardware): import original Korg `.msmpl_bank` backups (or this app's `.zip` backups), browse and play their samples in the browser, export them as WAVs, and recover the recorded patterns as MIDI files.
+- **Library mode** (hardware-free): import original Korg `.msmpl_bank` backups (or this app's `.zip` backups), browse and play their samples in the browser, export them as WAVs, and recover the recorded patterns as MIDI files.
 
 ## Requirements
 
@@ -95,7 +95,7 @@ The requirements below apply to the classic ZIP + launchers:
 
 - macOS (tested), Linux (should work) or Windows (untested)
 - **Python 3.8+** is the only thing you install.
-  - [pyusb](https://github.com/pyusb/pyusb) (BSD) and [libusb](https://libusb.info/) (LGPL) are bundled in [`src/native-tools/vendor/`](src/native-tools/vendor/), so there's no `pip` or Homebrew step.
+  - [pyusb](https://github.com/pyusb/pyusb) (BSD) and [libusb](https://libusb.info/) (LGPL) are bundled in [`src/native-tools/vendor/`](src/native-tools/vendor/), so the setup skips `pip` and Homebrew.
   - A system pyusb/libusb, if you have one installed, is used in preference, and the bundled copies are just a fallback.
   - A newer system libusb (e.g. `brew install libusb`) survives more reconnects before the device needs a power-cycle.
 - Chrome or Chromium recommended, but any modern browser should work (MIDI IN and MIDI Learn need Web MIDI: Chrome, Edge or Firefox)
@@ -108,20 +108,20 @@ Just open them.
 The Editor app puts a ♪ in the menu bar and opens the editor, and the Library app opens straight into the librarian.
 
 > **Where's the sound?**
-> The editor plays everything on the microSAMPLER itself (pads, audition, the on-screen keyboard, patterns), so you hear it from the device's own outputs, not your computer's speakers.
+> The editor plays everything on the microSAMPLER itself (pads, audition, the on-screen keyboard, patterns), so you hear it from the device's own outputs.
 > That way you hear exactly what the hardware sounds like, envelope and effects included.
-> The Library app works without the device, so it plays samples through your computer instead.
+> The Library app runs on your computer alone, so it plays samples through your computer.
 
 The rest of this section is the classic ZIP way:
 
 Open the folder for your platform (**`macOS/`**, **`Linux/`**, or **`Windows/`**) and double-click **`microSAMPLER Editor Librarian`** (`.command` / `.sh` / `.bat`).
 It starts the bridge and opens the editor in your browser automatically.
-Each folder also has a **`microSAMPLER Library`** launcher, see [Library mode](#library-mode-no-hardware) below.
+Each folder also has a **`microSAMPLER Library`** launcher, see [Library mode](#library-mode-hardware-free) below.
 
 - **macOS:**
   - The launcher is unsigned, so the first run is blocked ("unidentified developer").
   - Approve it once: right-click (Control-click) the launcher → **Open** → **Open**.
-  - On newer macOS without an _Open_ option, double-click once, then **System Settings → Privacy & Security → Open Anyway**. (Or clear the quarantine in a terminal: `xattr -dr com.apple.quarantine "<unzipped folder>"`.)
+  - On newer macOS, which drops the _Open_ option, double-click once, then **System Settings → Privacy & Security → Open Anyway**. (Or clear the quarantine in a terminal: `xattr -dr com.apple.quarantine "<unzipped folder>"`.)
 - **Linux:**
   - Mark the `.sh` executable / "Allow launching" first, or run `./'Linux/microSAMPLER Editor Librarian.sh'` from a terminal.
 - **Windows (experimental/untested):**
@@ -138,29 +138,29 @@ py -3 src/native-tools\bridge.py          # Windows
 
 Then open <http://localhost:8765>
 
-### UI development without hardware
+### UI development with the mock device
 
 ```bash
 python3 src/native-tools/bridge.py --mock
 ```
 
-### Library mode (no hardware)
+### Library mode (hardware-free)
 
-To browse and extract samples from bank backups with no microSAMPLER connected (for example to recover audio from old `.msmpl_bank` files saved by Korg's original editor), run the bridge in library mode:
+To browse and extract samples from bank backups with the microSAMPLER disconnected (for example to recover audio from old `.msmpl_bank` files saved by Korg's original editor), run the bridge in library mode:
 
 ```bash
 python3 src/native-tools/bridge.py --library
 ```
 
-Library mode serves on **<http://localhost:8766>**, a separate port from the device bridge's 8765, so it never clashes with (or attaches to) a running device bridge.
+Library mode serves on **<http://localhost:8766>**, a separate port from the device bridge's 8765, so it runs alongside a running device bridge as a separate server.
 Or just double-click the **`microSAMPLER Library`** launcher in your platform's folder (`macOS/`, `Linux/`, `Windows/`).
-No password is needed, since library mode never touches USB.
+Library mode stays off USB, so it runs with your normal user rights and skips the password prompt.
 Open the editor, go to **LIBRARY**, and use **OPEN BANK FILE…** to import a `.msmpl_bank` (original Korg) or a `.zip` (this app's) backup.
 You can then play each sample in the browser, download individual WAVs, or grab the whole bank as a ZIP of WAVs.
 If the bank holds recorded patterns, they're listed below the pads.
 Download each as a MIDI file, or all of them as a `.mid` ZIP.
 
-To extract straight to WAVs from the command line, without the app:
+To extract straight to WAVs from the command line:
 
 ```bash
 python3 src/native-tools/msmpl_bank.py info    "my bank.msmpl_bank"   # list samples
@@ -191,11 +191,11 @@ src/                          application source (everything that ships)
     test_*.py                   offline regression suite (mock device)
   launchers/                  double-clickable launchers per OS (macOS/, Linux/,
                               Windows/), each with a device "Editor Librarian"
-                              and a no-hardware "Library"
-tools/                        dev + build + packaging (not shipped as the app):
+                              and a hardware-free "Library"
+tools/                        dev + build + packaging (left out of the app):
   build.mjs / pack.mjs          minified dist/ + release ZIP
   re/                           reverse-engineering toolkit (needs the original
-                                Korg installer, not included). Regenerates
+                                Korg installer, which you supply). Regenerates
                                 src/web-editor/functions/fxData.js etc.
   bundle/                       the desktop apps: PyInstaller specs + entries,
                                 the Swift menu-bar shell, DMG/AppImage/notarize
@@ -205,13 +205,13 @@ test/                         unit/ (node --test) + e2e/ (Playwright smoke)
 docs/                         the documentation site (published to GitHub Pages on a release)
 ```
 
-The packaged ZIP is flattened for convenience: `web-editor/`, `native-tools/`, and the per-OS launcher folders sit at its top level, not under `src/`.
+The packaged ZIP is flattened for convenience: `web-editor/`, `native-tools/`, and the per-OS launcher folders sit at its top level.
 
 ## Development
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for how the bridge, browser app, and device fit together, and [CONTRIBUTING.md](CONTRIBUTING.md) to get started.
 
-Run the offline test suite (no hardware needed):
+Run the offline test suite (it runs on your computer alone):
 
 ```bash
 cd src/native-tools
@@ -219,13 +219,13 @@ python3 protocol.py                       # protocol self-test
 for t in test_*.py; do python3 "$t"; done # every offline test (same as CI)
 ```
 
-JavaScript unit tests for the pure modules (audio DSP + value encoders), via Node's built-in test runner (no deps):
+JavaScript unit tests for the pure modules (audio DSP + value encoders), via Node's built-in test runner (dependency-free):
 
 ```bash
 npm test        # Node's built-in runner over test/unit/*.test.mjs
 ```
 
-There isn't a frontend build step during development.
+During development the frontend runs unbuilt.
 The browser loads the ES modules directly from `src/web-editor/`.
 
 End-to-end browser smoke (boots the mock bridge, drives the app headless, fails on any page/console error or broken interaction):
@@ -237,7 +237,7 @@ python3 test/e2e/smoke.py        # reuses a bridge already on the port, else sta
 
 ### Linting
 
-Bug-focused linters (dev-only, not runtime dependencies) keep the no-build code honest.
+Bug-focused linters (dev-only tools) check the unbuilt code.
 They catch undefined names, unused imports, etc. CI runs all of them.
 
 ```bash
@@ -263,11 +263,11 @@ npm run pack     # -> dist/ + release/microsampler-editor-librarian-vX.Y.Z.zip
 ```
 
 `dist/` mirrors the run layout (`web-editor/` + `native-tools/` + the launchers) and runs exactly like the source.
-The npm packages are dev/build-time only, so the app ships no runtime npm dependencies.
+The npm packages are dev/build-time only, so the shipped app has zero runtime npm dependencies.
 
 `npm run pack` builds `dist/` and packages it into the release ZIP under `release/`, named to match the version (`<name>-vX.Y.Z.zip`) and the docs download link, with a single top-level folder and the launchers kept executable.
-You don't upload it by hand: the Release workflow builds and attaches it when you publish (see below).
-The packer is plain Node (no `zip` binary needed).
+The Release workflow builds and attaches it when you publish (see below).
+The packer is plain Node with its own ZIP writer.
 
 `npm version <new>` stamps the new version into the docs, `bridge.py` and `CITATION.cff`, and stages them into the version commit.
 That keeps the site's **Download vX.Y.Z (ZIP)** button pointing at the matching release asset.
@@ -286,7 +286,7 @@ Publishing triggers two workflows:
 
 Both verify the tag matches `package.json` first.
 
-The docs site is not published from `main` on a push. Once the apps are attached, **Package apps** calls **Pages** (`.github/workflows/pages.yml`), which waits for the source ZIP and then publishes `docs/` as it is in the release's tag, so the Download button never points at a file that is not there yet.
+The docs site is published with each release. Once the apps are attached, **Package apps** calls **Pages** (`.github/workflows/pages.yml`), which waits for the source ZIP and then publishes `docs/` as it is in the release's tag, so the Download button always points at a file that is already there.
 A fix to a page between releases goes out with Actions, Pages, Run workflow, which publishes `main` as it is.
 
 ## Disclaimer
@@ -301,7 +301,7 @@ The communication protocol was independently reverse-engineered for the sole pur
 **Use at your own risk.**
 This software is provided _“as is”_, without warranty of any kind, as set out in sections 15–16 of the [GNU GPL v3](LICENSE).
 The author accepts **no responsibility or liability** for any damage to your device, loss of samples, patterns or other data, or any other consequence of using this software.
-It writes to the device's memory, so **back up your bank** (UTILITY → BACKUP) before bulk operations, and never disconnect the device mid-transfer.
+It writes to the device's memory, so **back up your bank** (UTILITY → BACKUP) before bulk operations, and keep the device connected until a transfer finishes.
 
 ---
 

@@ -7,9 +7,9 @@ This is a small, single-maintainer hobby project, so please be patient with revi
 
 ## Ground rules
 
-- **Independent & unofficial.** This project is not affiliated with Korg. The communication protocol was reverse-engineered for **interoperability** with hardware the user owns. Don't add Korg software, firmware, presets, or other copyrighted material to the repo.
+- **Independent & unofficial.** This project is not affiliated with Korg. The communication protocol was reverse-engineered for **interoperability** with hardware the user owns. Keep Korg software, firmware, presets, and other copyrighted material out of the repo.
 - **License.** By contributing you agree your work is licensed under the project's [GNU GPL v3](LICENSE).
-- **Security issues.** Please report privately (see [SECURITY.md](SECURITY.md)), not via a public issue or PR.
+- **Security issues.** Please report privately (see [SECURITY.md](SECURITY.md)).
 
 ## Reporting issues
 
@@ -20,37 +20,37 @@ Please also paste the **bridge terminal output** and **browser console** errors.
 
 ## Development setup
 
-The app is **plain ES modules + per-component CSS with no build step**, so you just run the bridge and open the page.
+The app is **plain ES modules + per-component CSS, served as written**, so you just run the bridge and open the page.
 You only need hardware deps for talking to a real device.
 
 ```bash
-# UI / app work (no hardware, no extra deps):
+# UI / app work (mock device, Python only):
 python3 src/native-tools/bridge.py --mock        # then open http://localhost:8765
 
 # With a real microSAMPLER (sudo claims the USB iface; pyusb + libusb are
-# bundled in src/native-tools/vendor/, so no pip or brew step):
+# bundled in src/native-tools/vendor/, so the setup skips pip and brew):
 sudo python3 src/native-tools/bridge.py
 ```
 
-`--mock` serves fake data so you can develop and test almost everything without the device.
+`--mock` serves fake data so you can develop and test almost everything with the device unplugged.
 See the [README](README.md#repository-layout) for the repo layout, and [ARCHITECTURE.md](ARCHITECTURE.md) for how the bridge, app, and device fit together (data flow, the two transports, the module map).
 
 ## Before you open a PR
 
 Please run the same checks CI runs.
-All are offline (no hardware, no network):
+All run offline, on your computer alone:
 
 ```bash
 # Python: offline protocol/flow suite (3.8-compatible, dependency-free)
 (cd src/native-tools && python3 protocol.py && for t in test_*.py; do python3 "$t" || exit 1; done)
 
-# JavaScript unit tests (Node's built-in runner, no deps)
+# JavaScript unit tests (Node's built-in runner, dependency-free)
 npm test
 
 # Linters (bug-focused, see below)
 npm install          # one-time: ESLint, Prettier, TypeScript, esbuild
 npm run lint:js
-npm run lint:types   # JSDoc type check (tsc --checkJs, no emit, no TS in the app)
+npm run lint:types   # JSDoc type check (tsc --checkJs --noEmit, the app stays plain JS)
 npm run format:check # Prettier; `npx prettier --write <file>` fixes a file
 ruff check           # pip install ruff
 
@@ -64,11 +64,11 @@ They must all pass.
 
 ## Code style & conventions
 
-- **Match the surrounding code.** The linters (Ruff for Python, ESLint for JS) are configured as **bug catchers, not formatters**. They flag undefined names, unused imports, etc., but won't reformat. Keep the existing hand-tuned style. ESLint also auto-sorts import statements (`simple-import-sort`).
-- **Python must stay 3.8-compatible** (the oldest interpreter we support): no `match` statements, no 3.9+ stdlib. `pyusb` is imported lazily so the offline suite stays dependency-free, and it should stay that way.
-- **JavaScript** is browser ES modules (no transpile). Pure, testable logic (e.g. value encoders, the audio DSP) lives in modules that unit-test under `node:test` in `test/unit/`. Add coverage there when you touch them.
-- **Types are JSDoc, checked but never compiled.** `npm run lint:types` runs `tsc --checkJs --noEmit` over `src/web-editor` (`tsconfig.json`). Nothing is transpiled and no TypeScript reaches the browser. **Every module is checked, including new ones.** There is no per-file opt-in, so a new component has to satisfy it like the rest. The idioms that keep it quiet:
-  - `$` / `$$` / `closestEl` from `functions/util.js` for DOM lookups, rather than `document.querySelector(All)` or `e.target.closest(…)` directly. They return a permissive element type, so `.value` / `.dataset` / `.showModal` need no cast.
+- **Match the surrounding code.** The linters (Ruff for Python, ESLint for JS) are configured as **bug catchers**. They flag undefined names, unused imports, etc., and leave the formatting alone. Keep the existing hand-tuned style. ESLint also auto-sorts import statements (`simple-import-sort`).
+- **Python must stay 3.8-compatible** (the oldest interpreter we support): use the 3.8 syntax and stdlib, which leaves out `match` statements and 3.9+ additions. `pyusb` is imported lazily so the offline suite stays dependency-free, and it should stay that way.
+- **JavaScript** is browser ES modules, served as written. Pure, testable logic (e.g. value encoders, the audio DSP) lives in modules that unit-test under `node:test` in `test/unit/`. Add coverage there when you touch them.
+- **Types are JSDoc, and they are only checked.** `npm run lint:types` runs `tsc --checkJs --noEmit` over `src/web-editor` (`tsconfig.json`). The browser gets the same plain JavaScript files. **Every module is checked, including new ones**, so a new component has to satisfy it like the rest. The idioms that keep it quiet:
+  - `$` / `$$` / `closestEl` from `functions/util.js` for every DOM lookup, including the ones `document.querySelector(All)` or `e.target.closest(…)` would do. They return a permissive element type, so `.value` / `.dataset` / `.showModal` type-check as written.
   - `/** @type {HTMLInputElement} */ (ev.target)` when you do need the target of an event (`.files`, `.value`, `.checked`).
   - `/** @type {[number, string, number][]} */` on a heterogeneous array, or TS infers a useless union and every bit of arithmetic on it fails.
   - Put a property in the object literal if the object grows it later (`{ mode: "erase", erased: false }`), so a typo in the later assignment is caught.
@@ -77,16 +77,16 @@ They must all pass.
 
 ## Hardware vs. mock
 
-Much of the device protocol can't be exercised offline, and the maintainer can't packet-capture.
+Much of the device protocol runs only against a real device, and packet capture is out of reach for the maintainer.
 So:
 
-- Anything touching **`src/native-tools/bridge.py` / `protocol.py` / the transfer CLIs** is **hardware-critical and largely unverifiable in CI**. Change it conservatively, keep the offline tests green, and **call out in your PR what you could and couldn't test on a real device**.
-- The `tools/re/` reverse-engineering toolkit needs Korg's original `.pkg` (gitignored, not distributed) and isn't required for most contributions.
+- Anything touching **`src/native-tools/bridge.py` / `protocol.py` / the transfer CLIs** is **hardware-critical and largely unverifiable in CI**. Change it conservatively, keep the offline tests green, and **call out in your PR what you tested on a real device and what you left untested**.
+- The `tools/re/` reverse-engineering toolkit needs Korg's original `.pkg` (gitignored, you supply your own copy), and most contributions can skip it.
 - The **packaged desktop apps** live in `tools/bundle/` (PyInstaller specs, entry scripts, the Swift menu-bar shell) and are built/signed/notarized by `.github/workflows/package.yml`. Run that workflow manually to validate packaging changes before a release.
 
 ## Regenerating docs assets
 
-The screenshots and demo video under `docs/assets/` are generated from the live app, so don't hand-edit them.
+The screenshots and demo video under `docs/assets/` are generated from the live app, so every change to them goes through the app.
 After a UI change, regenerate with:
 
 ```bash
@@ -95,18 +95,18 @@ python3 tools/capture_assets.py            # all screenshots + demo + Library sh
 python3 tools/capture_assets.py --only samples   # or a subset: samples/screenshots/demo/library
 ```
 
-It drives the mock bridge headless, so it needs no hardware.
-Screenshots depend on headless Chromium's font rendering, so this is a regenerate-on-demand tool, not a CI gate.
-(`og-cover.jpg` is a real photo and isn't regenerated.)
+It drives the mock bridge headless, so it runs on your computer alone.
+Screenshots depend on headless Chromium's font rendering, so this is a regenerate-on-demand tool that you run by hand, outside CI.
+(`og-cover.jpg` is a real photo and stays as it is.)
 
 The author/copyright/location metadata (XMP + IPTC on the PNGs, Exif/GPS + XMP + IPTC on the JPG) is **carried forward automatically**.
-The script copies the existing stamp from the already-tagged assets, so you don't need to re-tag after a regen.
+The script copies the existing stamp from the already-tagged assets, so a regen keeps the tags.
 To change it, retag the assets once with any tool and the next run picks it up.
 Pass `--no-metadata` to skip stamping.
 
 ## Dependencies
 
-The shipped app has **no runtime npm dependencies** and only **pyusb (BSD) + libusb (LGPL)** at runtime.
+The shipped app has **zero runtime npm dependencies** and only **pyusb (BSD) + libusb (LGPL)** at runtime.
 Dev/CI tools (esbuild, ESLint, Ruff, Playwright) are all permissively licensed.
 Please **prefer official, well-maintained, permissively-licensed packages, and flag any new dependency in your PR** (with its license) before adding it.
 
@@ -117,7 +117,7 @@ Please **prefer official, well-maintained, permissively-licensed packages, and f
 3. Run the checks above.
 4. Open a PR against `main` describing the change and (for device-related work) what you tested on hardware.
 
-## Don't commit
+## Keep out of commits
 
 - Korg's `.pkg` installer or the owner's manual PDF (copyright, gitignored).
 - Personal bank backups / samples (`src/native-tools/backups/`, `*.wav`, etc. are gitignored).
